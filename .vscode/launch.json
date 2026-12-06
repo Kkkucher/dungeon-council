@@ -1,0 +1,11 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "API (uvicorn)", "type": "debugpy", "request": "launch", "module": "uvicorn",
+      "args": ["dc.api:app", "--port", "8300"], "cwd": "${workspaceFolder}", "justMyCode": false },
+    { "name": "Eval (fast)", "type": "debugpy", "request": "launch", "program": "eval/run_eval.py",
+      "args": ["--only", "R1-double-attack,M1-pocket-sword,S1-potion"], "cwd": "${workspaceFolder}" },
+    { "name": "MCP server", "type": "debugpy", "request": "launch", "module": "dc.mcp_server",
+      "cwd": "${workspaceFolder}" }
+  ]
+}

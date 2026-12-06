@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon Council — мастер ролевых игр</title>
+<style>
+  :root {
+    --bg: #14110f; --panel: #1d1916; --panel-2: #26211d; --line: #3a322b;
+    --text: #ece3d6; --muted: #a39584; --accent: #d9a441; --ok: #7fb069; --bad: #d1603d; --warn: #d9a441;
+    --serif: "Iowan Old Style", "Palatino", Georgia, serif;
+    --sans: -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); height: 100vh; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { font: 600 18px var(--serif); margin: 0; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  header .sp { flex: 1; }
+  select, button, textarea { font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 8px; }
+  select, button { padding: 6px 10px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: #1a1408; border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .health { font-size: 12px; color: var(--muted); }
+  .health b { color: var(--ok); } .health b.bad { color: var(--bad); }
+  main { display: grid; grid-template-columns: 280px 1fr 340px; height: calc(100vh - 57px); }
+  aside, section { overflow-y: auto; padding: 16px; }
+  aside.left { border-right: 1px solid var(--line); }
+  aside.right { border-left: 1px solid var(--line); background: var(--panel); }
+  h2 { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 18px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  .name { font: 600 17px var(--serif); }
+  .sub { color: var(--muted); font-size: 12px; }
+  .bar { height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; margin: 6px 0 2px; }
+  .bar i { display: block; height: 100%; background: var(--ok); transition: width .4s; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px; text-align: center; }
+  .stat b { display: block; font-size: 16px; } .stat small { color: var(--muted); font-size: 11px; }
+  ul.inv { list-style: none; padding: 0; margin: 0; } ul.inv li { display: flex; justify-content: space-between;
+    padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--panel-2);
+    border: 1px solid var(--line); font-size: 12px; margin: 2px 4px 2px 0; }
+  .enemy { display: flex; justify-content: space-between; padding: 4px 0; }
+  .enemy.dead { color: var(--muted); text-decoration: line-through; }
+  pre.map { font: 11px/1.25 var(--mono); color: var(--muted); background: var(--panel); padding: 8px;
+    border-radius: 8px; border: 1px solid var(--line); overflow-x: auto; }
+  section.story { display: flex; flex-direction: column; padding: 0; }
+  #log { flex: 1; overflow-y: auto; padding: 20px 28px; }
+  .msg { max-width: 720px; margin: 0 auto 18px; }
+  .msg.player { color: var(--accent); font-style: italic; }
+  .msg.player::before { content: "› "; }
+  .msg.gm { font: 16px/1.65 var(--serif); white-space: pre-wrap; cursor: pointer; }
+  .msg.gm:hover { color: #fff; }
+  .msg .meta { font: 11px var(--sans); color: var(--muted); margin-top: 4px; }
+  .composer { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); }
+  .composer textarea { flex: 1; resize: none; padding: 10px; height: 64px; }
+  .verdict { font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
+  .verdict.allowed { color: var(--ok); } .verdict.denied, .verdict.error { color: var(--bad); }
+  .verdict.partial { color: var(--warn); }
+  .rule { background: var(--panel-2); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 10px; margin: 6px 0; }
+  .rule b { font-size: 12px; } .rule code { color: var(--accent); font: 11px var(--mono); }
+  .rule p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+  .tool { font: 12px var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 8px; margin: 6px 0; }
+  .tool .n { color: var(--accent); } .tool.fail { border-color: var(--bad); }
+  .empty { color: var(--muted); font-style: italic; }
+  .welcome { max-width: 560px; margin: 12vh auto; text-align: center; }
+  .welcome h2 { font: 600 26px var(--serif); text-transform: none; letter-spacing: 0; color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dungeon <span>Council</span></h1>
+  <select id="campaign"></select>
+  <select id="hero"><option value="bram">Брам — воин 3 ур.</option><option value="lira">Лира — волшебница 1 ур.</option></select>
+  <button id="new">Новая кампания</button>
+  <div class="sp"></div>
+  <label class="sub">Режим
+    <select id="mode"><option value="multi">Мультиагент (Арбитр + Рассказчик)</option>
+      <option value="single">Один агент (бейзлайн)</option></select></label>
+  <span class="health" id="health">…</span>
+</header>
+<main>
+  <aside class="left" id="sheet"><p class="empty">Создайте кампанию.</p></aside>
+  <section class="story">
+    <div id="log"><div class="welcome"><h2>Таверна «Пьяный гусь»</h2>
+      <p class="sub">Арбитр проверяет каждую заявку по правилам SRD 5.1 и бросает кости через MCP-движок,
+        Рассказчик превращает результат в сцену. Кликните по ответу мастера, чтобы увидеть обоснование.</p></div></div>
+    <div class="composer">
+      <textarea id="action" placeholder="Что делает твой персонаж? (Enter — отправить, Shift+Enter — новая строка)"></textarea>
+      <button class="primary" id="send">Ход</button>
+    </div>
+  </section>
+  <aside class="right" id="why"><h2>Обоснование</h2><p class="empty">Здесь появятся вердикт арбитра, правила и броски.</p></aside>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let cid = localStorage.getItem("dc.cid"), turns = [];
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
+  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  return r.json();
+}
+
+async function health() {
+  try {
+    const h = await api("/api/health");
+    $("#health").innerHTML = h.ollama ? `Ollama <b class="${h.narrator ? "" : "bad"}">${h.narrator ? "●" : "модель не найдена"}</b>`
+      : `Ollama <b class="bad">не запущена</b>`;
+  } catch { $("#health").textContent = "API недоступен"; }
+}
+
+async function loadCampaigns() {
+  const list = await api("/api/campaigns");
+  $("#campaign").innerHTML = list.map(c => `<option value="${c.id}">${esc(c.name)} · ${c.id.slice(0,6)}</option>`).join("")
+    || `<option value="">нет кампаний</option>`;
+  if (cid && list.some(c => c.id === cid)) $("#campaign").value = cid; else cid = list[0]?.id;
+  if (cid) await loadCampaign();
+}
+
+async function loadCampaign() {
+  localStorage.setItem("dc.cid", cid);
+  const c = await api(`/api/campaigns/${cid}`);
+  turns = c.turns;
+  renderSheet(c.state, c.map, c.background);
+  $("#log").innerHTML = turns.length ? "" : `<div class="welcome"><h2>${esc(c.state.location.title)}</h2>
+    <p>${esc(c.state.location.description)}</p><p class="sub">${esc(c.background)}</p></div>`;
+  turns.forEach((t, i) => appendTurn(t, i));
+  if (turns.length) renderWhy(turns[turns.length - 1]);
+}
+
+function renderSheet(s, map, bg) {
+  const c = s.character, hpPct = Math.round(100 * c.hp.current / c.hp.max);
+  const ab = Object.entries(c.abilities).map(([k, v]) =>
+    `<div class="stat"><b>${v}</b><small>${k.toUpperCase()} ${v >= 10 ? "+" : ""}${Math.floor((v-10)/2)}</small></div>`).join("");
+  const inv = Object.entries(c.inventory).filter(([,q]) => q > 0).map(([k, q]) => `<li><span>${esc(k)}</span><span>×${q}</span></li>`).join("");
+  const slots = Object.entries(c.spell_slots).map(([l, n]) => `<span class="chip">ячейки ${l} ур.: ${n}</span>`).join("");
+  const feats = Object.entries(c.features).map(([f, n]) => `<span class="chip">${f}: ${n}</span>`).join("");
+  const enemies = s.location.enemies.map(e => `<div class="enemy ${e.hp <= 0 ? "dead" : ""}"><span>${esc(e.name)}
+    <small class="sub">${e.id}</small>${e.conditions.length ? " 💤" : ""}</span><span>${e.hp}/${e.hp_max} · КД ${e.ac}</span></div>`).join("");
+  $("#sheet").innerHTML = `
+    <div class="name">${esc(c.name)}</div><div class="sub">${c.class} ${c.level} ур. · КД ${c.ac} · ${c.gold} зм</div>
+    <div class="bar"><i style="width:${hpPct}%;background:${hpPct < 35 ? "var(--bad)" : "var(--ok)"}"></i></div>
+    <div class="sub">Хиты ${c.hp.current}/${c.hp.max} ${c.conditions.map(x => `<span class="chip">${x}</span>`).join("")}</div>
+    <h2>Характеристики</h2><div class="stats">${ab}</div>
+    <h2>Ход ${s.turn.number}</h2><span class="chip">действие: ${s.turn.actions}</span><span class="chip">бонус: ${s.turn.bonus}</span>
+    ${slots || feats ? `<h2>Ресурсы</h2>${slots}${feats}` : ""}
+    ${c.spells_known.length ? `<h2>Заклинания</h2>${c.spells_known.map(x => `<span class="chip">${esc(x)}</span>`).join("")}` : ""}
+    <h2>Инвентарь</h2><ul class="inv">${inv}</ul>
+    <h2>${esc(s.location.title)}</h2><div class="sub">Выходы: ${s.location.exits.join(", ")}</div>
+    ${enemies || `<div class="empty">Врагов нет</div>`}
+    ${Object.keys(s.location.loot).length ? `<div class="sub">Добыча: ${Object.entries(s.location.loot).map(([k,q]) => `${esc(k)} ×${q}`).join(", ")}</div>` : ""}
+    ${map ? `<h2>Карта</h2><pre class="map">${esc(map.join("\n"))}</pre>` : ""}`;
+}
+
+function appendTurn(t, i) {
+  const log = $("#log");
+  log.querySelector(".welcome")?.remove();
+  log.insertAdjacentHTML("beforeend", `<div class="msg player">${esc(t.action)}</div>
+    <div class="msg gm" data-i="${i}">${esc(t.narration)}<div class="meta">
+    ${t.mode === "single" ? "один агент" : `<span class="verdict ${t.verdict}">${t.verdict ?? ""}</span>`}
+    · ${t.latency_s}s · ${(t.tool_calls || []).length} инстр.</div></div>`);
+  log.lastElementChild.onclick = () => renderWhy(turns[i]);
+  log.scrollTop = log.scrollHeight;
+}
+
+function renderWhy(t) {
+  const rules = (t.rules || []).map(r => `<div class="rule"><code>${r.id}</code> <b>${esc(r.title)}</b><p>${esc(r.text)}</p></div>`).join("");
+  const tools = (t.tool_calls || []).map(c => {
+    const r = c.result || {}, fail = r.ok === false;
+    return `<div class="tool ${fail ? "fail" : ""}"><span class="n">${c.tool}</span>${c.auto ? " (авто)" : ""}
+      ${esc(JSON.stringify(c.args))}<br>${esc(r.message ?? JSON.stringify(r).slice(0, 200))}</div>`;
+  }).join("");
+  $("#why").innerHTML = `<h2>Обоснование · ${t.trace_id ?? ""}</h2>
+    ${t.mode === "single" ? `<p class="sub">Режим одного агента: отдельного вердикта нет.</p>` :
+      `<div class="verdict ${t.verdict}">${t.verdict ?? "—"}</div><p>${esc(t.rationale)}</p>`}
+    ${(t.facts || []).length ? `<h2>Факты</h2><ul>${t.facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+    <h2>Правила</h2>${rules || `<p class="empty">Нет ссылок</p>`}
+    <h2>Вызовы MCP</h2>${tools || `<p class="empty">Инструменты не вызывались</p>`}`;
+}
+
+async function send() {
+  const action = $("#action").value.trim();
+  if (!action || !cid) return;
+  $("#send").disabled = true; $("#send").textContent = "Мастер думает…";
+  try {
+    const t = await api(`/api/campaigns/${cid}/turn`, {method: "POST", body: JSON.stringify({action, mode: $("#mode").value})});
+    turns.push(t); appendTurn(t, turns.length - 1); renderWhy(t);
+    const c = await api(`/api/campaigns/${cid}`); renderSheet(c.state, c.map);
+    $("#action").value = "";
+  } catch (e) { alert(e.message); }
+  finally { $("#send").disabled = false; $("#send").textContent = "Ход"; }
+}
+
+$("#send").onclick = send;
+$("#action").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+$("#campaign").onchange = e => { cid = e.target.value; loadCampaign(); };
+$("#new").onclick = async () => {
+  const hero = $("#hero").value;
+  const {id} = await api("/api/campaigns", {method: "POST", body: JSON.stringify({name: hero === "bram" ? "Пропавшая сестра" : "Украденный гримуар", character: hero})});
+  cid = id; await loadCampaigns();
+};
+health(); loadCampaigns(); setInterval(health, 15000);
+</script>
+</body>
+</html>

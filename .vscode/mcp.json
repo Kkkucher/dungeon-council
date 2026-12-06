@@ -1,0 +1,5 @@
+{
+  "servers": {
+    "dungeon-council-engine": { "type": "stdio", "command": "uv", "args": ["run", "python", "-m", "dc.mcp_server"] }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "lira",
+  "name": "Лира Пепельная",
+  "class": "wizard",
+  "level": 1,
+  "background": "Недоучившаяся студентка академии магии. Ищет украденный гримуар учителя.",
+  "abilities": {"str": 8, "dex": 14, "con": 13, "int": 16, "wis": 12, "cha": 10},
+  "ac": 12,
+  "hp": {"current": 7, "max": 7},
+  "speed": 30,
+  "skills": ["arcana", "history", "investigation", "insight"],
+  "weapons": {
+    "кинжал": {"damage": "1d4", "type": "колющий", "ability": "finesse"}
+  },
+  "spells": {
+    "known": ["огненный снаряд", "луч холода", "волшебная стрела", "усыпление"],
+    "slots": {"1": 2},
+    "slots_max": {"1": 2},
+    "ability": "int"
+  },
+  "features": {},
+  "features_max": {},
+  "inventory": {"кинжал": 1, "книга заклинаний": 1, "зелье лечения": 1, "мешочек с компонентами": 1, "свеча": 2},
+  "gold": 8,
+  "conditions": []
+}
