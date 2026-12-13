@@ -15,7 +15,7 @@
 - `src/dc/web/` — `index.html`, `styles.css`, `app.js`, `panels.js`, `map.js`; без сборки.
 - `.kostyl/` — ВРЕМЕННЫЕ реализации Егора и Дамира: промпты, оркестратор, облако, демо, генератор.
 - `data/` — `characters`, `locations`, `bestiary`, `items`, `spells`, `rules`.
-- `eval/` — сравнение single/multi (использует `.kostyl/game_master.py`). `tests/` — pytest (38).
+- `eval/` — сравнение single/multi (использует `.kostyl/game_master.py`). `tests/` — pytest (41).
 
 ## Инварианты
 1. LLM никогда не пишет состояние напрямую — только через инструменты движка.
@@ -38,7 +38,7 @@ CrewAI · векторные БД · облачные LLM в ядре · Docker/
 ## Команды
 ```bash
 make setup      # uv sync
-make test       # pytest -q (38)
+make test       # pytest -q (41)
 make run        # http://127.0.0.1:8300
 make demo       # без LLM
 make eval       # single vs multi

@@ -196,6 +196,7 @@ def campaign(cid: str) -> dict:
         "world": world,
         "scenario": scenario_meta,
         "turns": turns,
+        "chronicle": st.get("chronicle", []),
         "journal": app.state.store.journal(cid, limit=200),
     }
 

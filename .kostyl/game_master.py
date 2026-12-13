@@ -27,6 +27,9 @@ from dc.tools_client import EngineTools
 
 log = logging.getLogger("dc.turn")
 
+CHRONICLE_KEEP_RECENT = 6      # сколько последних ходов остаётся в краткосрочной памяти
+CHRONICLE_MAX_FACTS = 16       # предел фактов летописи, чтобы не раздувать контекст
+
 
 class Orchestrator:
     def __init__(self, store: Store, tools: EngineTools, llm: OllamaChat):
@@ -51,8 +54,41 @@ class Orchestrator:
             log.exception("event_sink_failed")
 
     # ---------- общие шаги ----------
-    def _memory(self, cid: str, n: int = 6) -> list[str]:
-        out = []
+    def _chronicle_update(self, cid: str) -> list[str]:
+        """Летопись кампании — долговременная память.
+
+        Ходы старше последних шести сжимаются в устойчивые факты «действие → вердикт» и
+        сохраняются в состоянии кампании. Так события не теряются между сессиями и не
+        упираются в шестиходовое окно контекста.
+        """
+        state = self.store.load(cid)
+        turns = self.store.events(cid, limit=500, kind="turn")
+        if len(turns) <= CHRONICLE_KEEP_RECENT:
+            return list(state.get("chronicle", []))
+        seen = set(state.get("chronicle_ids", []))
+        lines = list(state.get("chronicle", []))
+        added = 0
+        for ev in turns[:-CHRONICLE_KEEP_RECENT]:
+            if ev["id"] in seen:
+                continue
+            p = ev["payload"]
+            verdict = p.get("verdict") or "?"
+            rationale = (p.get("rationale") or "").strip()
+            line = f"{p.get('action', '')[:120]} → {verdict}"
+            if rationale:
+                line += f" ({rationale[:160]})"
+            lines.append(line)
+            seen.add(ev["id"])
+            added += 1
+        if added:
+            state["chronicle"] = lines[-CHRONICLE_MAX_FACTS:]
+            state["chronicle_ids"] = sorted(seen)[-CHRONICLE_MAX_FACTS:]
+            self.store.save(cid, state)
+        return list(state.get("chronicle", []))
+
+    def _memory(self, cid: str, state: dict | None = None, n: int = 6) -> list[str]:
+        state = state or self.store.load(cid)
+        out = [f"Летопись: {line}" for line in state.get("chronicle", [])]
         for ev in self.store.events(cid, limit=n, kind="turn"):
             p = ev["payload"]
             out.append(f"Игрок: {p['action'][:160]} → {p['narration'][:240]}")
@@ -125,10 +161,15 @@ class Orchestrator:
                    on_event: EventSink | None = None) -> dict[str, Any]:
         trace_id = uuid.uuid4().hex[:10]
         t0 = time.perf_counter()
+        chronicle = self._chronicle_update(cid)
+        if chronicle:
+            self._emit(on_event, type="stage", stage="memory", status="done",
+                       detail=f"летопись: {len(chronicle)} факт(ов)")
         self._emit(on_event, type="stage", stage="rules", status="run", label="Сверяю правила")
-        state = engine.public_state(self.store.load(cid))
+        raw_state = self.store.load(cid)
+        state = engine.public_state(raw_state)
         rules_ctx = self._retrieve(action, state)
-        memory = self._memory(cid)
+        memory = self._memory(cid, raw_state)
         self._emit(on_event, type="stage", stage="rules", status="done",
                    detail=[r["id"] for r in rules_ctx])
         ctx = agents.context_block(state, rules_ctx, memory)
