@@ -110,7 +110,8 @@ def campaign(cid: str) -> dict:
         raise HTTPException(404, "campaign not found")
     turns = [e["payload"] for e in app.state.store.events(cid, limit=30, kind="turn")]
     return {"id": cid, "state": engine.public_state(st), "map": st["module"]["campaign"]["map_ascii"],
-            "background": st["character"]["background"], "turns": turns}
+            "background": st["character"]["background"], "objectives": engine.active_objectives(st),
+            "turns": turns}
 
 
 @app.post("/api/campaigns/{cid}/turn")

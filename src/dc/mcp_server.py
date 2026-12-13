@@ -32,6 +32,9 @@ def _mutate(campaign_id: str, fn: Callable[..., dict[str, Any]], tool: str, **kw
     except (ValueError, KeyError, TypeError) as e:
         result = {"ok": False, "message": f"Ошибка аргументов: {e}", "rule_ids": []}
     if result.get("ok"):
+        quest_updates = engine.advance_quests(state)
+        if quest_updates:
+            result["quest_updates"] = quest_updates
         store().save(campaign_id, state)
     store().add_event(campaign_id, "tool", {"tool": tool, "args": kwargs, "result": result})
     return result

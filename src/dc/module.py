@@ -18,6 +18,7 @@ from .config import DATA
 MODULES_DIR = DATA / "modules"
 
 REQUIRED_TOP = ("id", "title", "campaign", "locations")
+TRIGGER_TYPES = ("has_item", "at_location", "has_flag")
 
 
 def load_module(module_id: str) -> dict[str, Any]:
@@ -94,6 +95,17 @@ def validate_module(module: dict[str, Any]) -> list[str]:
         for stage in quest.get("stages") or []:
             if not stage.get("objective"):
                 errors.append(f"квест {qid!r}: стадия без objective")
+            trigger = stage.get("trigger")
+            if trigger is not None:
+                t = trigger.get("type")
+                if t not in TRIGGER_TYPES:
+                    errors.append(f"квест {qid!r}: неизвестный тип триггера {t!r}")
+                elif t == "has_item" and not trigger.get("item"):
+                    errors.append(f"квест {qid!r}: триггер has_item без item")
+                elif t == "at_location" and trigger.get("location") not in locations:
+                    errors.append(f"квест {qid!r}: триггер at_location ссылается на несуществующую локацию")
+                elif t == "has_flag" and not trigger.get("flag"):
+                    errors.append(f"квест {qid!r}: триггер has_flag без flag")
 
     for sid, scene in (module.get("scenes") or {}).items():
         loc = scene.get("location")

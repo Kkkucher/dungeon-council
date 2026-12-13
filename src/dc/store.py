@@ -62,6 +62,7 @@ class Store:
             "module": module,
             "location": module["campaign"]["start_location"],
             "turn": {"number": 1, "actions": 1, "bonus": 1, "attacks_left": 0},
+            "quests": {qid: {"stage_index": 0, "flags": {}} for qid in module.get("quests", {})},
         }
         cid = uuid.uuid4().hex[:12]
         now = time.time()

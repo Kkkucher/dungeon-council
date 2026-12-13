@@ -63,6 +63,30 @@ def test_npc_quest_scene_refs_flagged():
     assert any("сцена 's1'" in e for e in errors)
 
 
+def test_quest_trigger_missing_item_flagged():
+    m = minimal_module()
+    m["quests"] = {"q1": {"title": "Q", "stages": [
+        {"id": "s", "objective": "x", "trigger": {"type": "has_item"}}]}}
+    errors = module_mod.validate_module(m)
+    assert any("has_item без item" in e for e in errors)
+
+
+def test_quest_unknown_trigger_flagged():
+    m = minimal_module()
+    m["quests"] = {"q1": {"title": "Q", "stages": [
+        {"id": "s", "objective": "x", "trigger": {"type": "bogus"}}]}}
+    errors = module_mod.validate_module(m)
+    assert any("неизвестный тип триггера" in e for e in errors)
+
+
+def test_quest_at_location_bad_ref_flagged():
+    m = minimal_module()
+    m["quests"] = {"q1": {"title": "Q", "stages": [
+        {"id": "s", "objective": "x", "trigger": {"type": "at_location", "location": "ghost"}}]}}
+    errors = module_mod.validate_module(m)
+    assert any("at_location" in e for e in errors)
+
+
 def test_list_modules_includes_drunken_goose():
     ids = [m["id"] for m in module_mod.list_modules()]
     assert "drunken_goose" in ids

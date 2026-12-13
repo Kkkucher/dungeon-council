@@ -55,6 +55,7 @@
   .msg.gm { font: 16px/1.65 var(--serif); white-space: pre-wrap; cursor: pointer; }
   .msg.gm:hover { color: #fff; }
   .msg .meta { font: 11px var(--sans); color: var(--muted); margin-top: 4px; }
+  .objective { padding: 8px 20px 0; font-size: 12px; color: var(--warn); font-style: italic; }
   .composer { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); }
   .composer textarea { flex: 1; resize: none; padding: 10px; height: 64px; }
   .verdict { font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
@@ -90,6 +91,7 @@
     <div id="log"><div class="welcome"><h2>Таверна «Пьяный гусь»</h2>
       <p class="sub">Арбитр проверяет каждую заявку по правилам SRD 5.1 и бросает кости через MCP-движок,
         Рассказчик превращает результат в сцену. Кликните по ответу мастера, чтобы увидеть обоснование.</p></div></div>
+    <div class="objective" id="objective"></div>
     <div class="composer">
       <textarea id="action" placeholder="Что делает твой персонаж? (Enter — отправить, Shift+Enter — новая строка)"></textarea>
       <button class="primary" id="send">Ход</button>
@@ -141,6 +143,7 @@ async function loadCampaign() {
   const c = await api(`/api/campaigns/${cid}`);
   turns = c.turns;
   renderSheet(c.state, c.map, c.background);
+  renderObjective(c.objectives);
   $("#log").innerHTML = turns.length ? "" : `<div class="welcome"><h2>${esc(c.state.location.title)}</h2>
     <p>${esc(c.state.location.description)}</p><p class="sub">${esc(c.background)}</p></div>`;
   turns.forEach((t, i) => appendTurn(t, i));
@@ -169,6 +172,11 @@ function renderSheet(s, map, bg) {
     ${enemies || `<div class="empty">Врагов нет</div>`}
     ${Object.keys(s.location.loot).length ? `<div class="sub">Добыча: ${Object.entries(s.location.loot).map(([k,q]) => `${esc(k)} ×${q}`).join(", ")}</div>` : ""}
     ${map ? `<h2>Карта</h2><pre class="map">${esc(map.join("\n"))}</pre>` : ""}`;
+}
+
+function renderObjective(list) {
+  const o = (list || []).filter(Boolean);
+  $("#objective").textContent = o.length ? `Цель: ${o[0]}` : "";
 }
 
 function appendTurn(t, i) {
@@ -205,6 +213,7 @@ async function send() {
     const t = await api(`/api/campaigns/${cid}/turn`, {method: "POST", body: JSON.stringify({action, mode: $("#mode").value})});
     turns.push(t); appendTurn(t, turns.length - 1); renderWhy(t);
     const c = await api(`/api/campaigns/${cid}`); renderSheet(c.state, c.map);
+    renderObjective(t.objectives);
     $("#action").value = "";
   } catch (e) { alert(e.message); }
   finally { $("#send").disabled = false; $("#send").textContent = "Ход"; }
