@@ -1,21 +1,26 @@
-"""FastAPI: REST для веб-клиента + раздача статики. Запуск: `make run` → http://127.0.0.1:8300"""
+"""FastAPI: REST + SSE для веб-клиента и раздача статики. Запуск: `make run` → http://127.0.0.1:8300"""
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
+import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-import httpx
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import engine, rules
+from . import content, engine, rules
 from .config import ROOT, settings
-from .llm import OllamaChat
-from .orchestrator import Orchestrator
+from .factory import build_gm, build_worldgen
+from .models import Scenario
 from .store import Store
 from .tools_client import EngineTools
 
@@ -26,27 +31,56 @@ logging.basicConfig(
     format='{"ts":"%(asctime)s","lvl":"%(levelname)s","logger":"%(name)s","msg":%(message)r}',
     handlers=[logging.StreamHandler(), logging.FileHandler(LOG_DIR / "app.log", encoding="utf-8")],
 )
+log = logging.getLogger("dc.api")
 
-CHARACTERS = {"bram": "bram_fighter.json", "lira": "lira_wizard.json"}
 WEB = Path(__file__).parent / "web"
+WORLDS = ROOT / "var" / "worlds"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.store = Store()
-    app.state.llm = OllamaChat()
-    async with EngineTools() as tools:
-        app.state.orch = Orchestrator(app.state.store, tools, app.state.llm)
+    app.state.store = Store(settings.db_path)
+    app.state.locks = {}
+    if settings.mcp_inmemory:
+        from . import mcp_server
+
+        mcp_server._store = app.state.store
+    tools_ctx = EngineTools(in_memory=settings.mcp_inmemory)
+    tools = await tools_ctx.__aenter__()
+    app.state.tools_ctx = tools_ctx
+    app.state.gm = build_gm(app.state.store, tools)
+    try:
+        app.state.worldgen = build_worldgen()
+        app.state.worldgen_error = None
+    except Exception as e:  # noqa: BLE001 — генератор мира не обязателен для запуска
+        log.warning("worldgen_unavailable: %s", e)
+        app.state.worldgen = None
+        app.state.worldgen_error = str(e)
+    log.info("started gm=%s worldgen=%s", app.state.gm.describe(),
+             app.state.worldgen.describe() if app.state.worldgen else "static")
+    try:
         yield
-    await app.state.llm.aclose()
+    finally:
+        llm = getattr(app.state.gm, "llm", None)
+        if llm is not None and hasattr(llm, "aclose"):
+            await llm.aclose()
+        await tools_ctx.__aexit__(None, None, None)
 
 
-app = FastAPI(title="Dungeon Council", lifespan=lifespan)
+app = FastAPI(title="Dungeon Council", version="0.2.0", lifespan=lifespan)
+if settings.cors_origins:
+    app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"],
+                       allow_headers=["*"])
+
+app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
 class NewCampaign(BaseModel):
-    name: str = Field("Пьяный гусь", max_length=80)
-    character: Literal["bram", "lira"] = "bram"
+    name: str = Field("", max_length=80)
+    hero: str = Field(..., min_length=1, max_length=40)
+    scenario: str | None = Field(None, max_length=40)
+    brief: str | None = Field(None, max_length=2000)
+    mode: Literal["multi", "single"] = "multi"
 
 
 class TurnIn(BaseModel):
@@ -54,53 +88,48 @@ class TurnIn(BaseModel):
     mode: Literal["multi", "single"] = "multi"
 
 
+class WorldBrief(BaseModel):
+    brief: str = Field(..., min_length=10, max_length=2000)
+    hero: str = "bram"
+
+
+# ---------- служебное ----------
 @app.get("/")
 def index() -> FileResponse:
     return FileResponse(WEB / "index.html")
 
 
 @app.get("/api/health")
-async def health() -> dict:
+async def health() -> dict[str, Any]:
+    gm = app.state.gm
     try:
-        async with httpx.AsyncClient(timeout=3) as c:
-            tags = (await c.get(f"{settings.ollama_url}/api/tags")).json()
-        names = {m["name"] for m in tags.get("models", [])}
-        return {"ok": True, "ollama": True, "narrator": settings.narrator_model in names,
-                "arbiter": settings.arbiter_model in names, "models": [settings.narrator_model,
-                                                                        settings.arbiter_model]}
-    except httpx.HTTPError:
-        return {"ok": False, "ollama": False}
+        info = await asyncio.wait_for(gm.health(), timeout=5)
+    except Exception as e:  # noqa: BLE001
+        info = {"ok": False, "provider": "unknown", "detail": str(e), "agent": "unknown"}
+    gen = app.state.worldgen
+    return {
+        "ok": bool(info.get("ok")),
+        "gm": info,
+        "worldgen": (gen.describe() if gen else {
+            "available": False, "kind": "static",
+            "detail": app.state.worldgen_error or "только готовые сценарии"}),
+        "modes": ["multi", "single"],
+    }
 
 
-@app.get("/api/campaigns")
-def campaigns() -> list[dict]:
-    return app.state.store.list_campaigns()
+@app.get("/api/catalog")
+def catalog() -> dict[str, Any]:
+    data = content.catalog()
+    gen = app.state.worldgen
+    data["worldgen"] = (gen.describe() if gen else {"available": False, "kind": "static"})
+    return data
 
 
-@app.post("/api/campaigns")
-def create_campaign(body: NewCampaign) -> dict:
-    cid = app.state.store.create_campaign(body.name, CHARACTERS[body.character], "drunken_goose.json")
-    return {"id": cid}
-
-
-@app.get("/api/campaigns/{cid}")
-def campaign(cid: str) -> dict:
-    try:
-        st = app.state.store.load(cid)
-    except KeyError:
-        raise HTTPException(404, "campaign not found")
-    turns = [e["payload"] for e in app.state.store.events(cid, limit=30, kind="turn")]
-    return {"id": cid, "state": engine.public_state(st), "map": st["world"]["map_ascii"],
-            "background": st["character"]["background"], "turns": turns}
-
-
-@app.post("/api/campaigns/{cid}/turn")
-async def turn(cid: str, body: TurnIn) -> dict:
-    try:
-        app.state.store.load(cid)
-    except KeyError:
-        raise HTTPException(404, "campaign not found")
-    return await app.state.orch.turn(cid, body.action, body.mode)
+@app.get("/api/rules")
+def search_rules(query: str = "", k: int = 4) -> list[dict]:
+    if not query.strip():
+        return [{"id": r.id, "title": r.title, "text": r.text} for r in rules.load_rules().values()]
+    return [{"id": r.id, "title": r.title, "text": r.text} for r in rules.index().search(query, max(1, min(k, 20)))]
 
 
 @app.get("/api/rules/{rule_id}")
@@ -109,3 +138,162 @@ def rule(rule_id: str) -> dict:
     if not r:
         raise HTTPException(404, "rule not found")
     return {"id": r.id, "title": r.title, "text": r.text}
+
+
+# ---------- кампании ----------
+@app.get("/api/campaigns")
+def campaigns() -> list[dict]:
+    return app.state.store.list_campaigns()
+
+
+@app.post("/api/campaigns")
+async def create_campaign(body: NewCampaign) -> dict:
+    if body.hero not in content.heroes():
+        raise HTTPException(400, f"неизвестный герой {body.hero!r}")
+    hero = content.heroes()[body.hero]
+    if body.brief:
+        gen = app.state.worldgen
+        if gen is None:
+            raise HTTPException(400, "генератор мира не настроен: укажите DC_WORLD_IMPL и ключ в .env")
+        try:
+            raw = await gen.generate(body.brief, hero_level=hero.level)
+            scenario = Scenario.model_validate(raw)
+        except Exception as e:
+            log.exception("worldgen_failed")
+            raise HTTPException(502, f"генератор мира вернул ошибку: {e}")
+        world = scenario.model_dump()
+        if world["id"] in content.scenarios():
+            world["id"] = f"{world['id']}_{uuid.uuid4().hex[:4]}"
+        WORLDS.mkdir(parents=True, exist_ok=True)
+        (WORLDS / f"{world['id']}.json").write_text(
+            json.dumps(world, ensure_ascii=False, indent=2), encoding="utf-8")
+        name = body.name.strip() or world["title"]
+        cid = app.state.store.create_campaign_from(name, content.hero(body.hero), world, mode=body.mode)
+        return {"id": cid, "name": name, "scenario": world["id"], "generated": True}
+    scenario_id = body.scenario or next(iter(sorted(content.scenarios())))
+    if scenario_id not in content.scenarios():
+        raise HTTPException(400, f"неизвестный сценарий {scenario_id!r}")
+    world = content.scenarios()[scenario_id]
+    name = body.name.strip() or world.title
+    cid = app.state.store.create_campaign(name, hero_id=body.hero, scenario_id=scenario_id, mode=body.mode)
+    return {"id": cid, "name": name, "scenario": scenario_id, "generated": False}
+
+
+@app.get("/api/campaigns/{cid}")
+def campaign(cid: str) -> dict:
+    try:
+        st = app.state.store.load(cid)
+        name = app.state.store.campaign_name(cid)
+    except KeyError:
+        raise HTTPException(404, "campaign not found")
+    turns = [e["payload"] for e in app.state.store.events(cid, limit=80, kind="turn")]
+    world = st["world"]
+    scenario_meta = {k: world.get(k) for k in ("id", "title", "subtitle", "intro", "goal", "difficulty_note",
+                                               "recommended", "start")}
+    return {
+        "id": cid, "name": name, "mode": st.get("meta", {}).get("mode", "multi"),
+        "state": engine.public_state(st),
+        "world": world,
+        "scenario": scenario_meta,
+        "turns": turns,
+        "journal": app.state.store.journal(cid, limit=200),
+    }
+
+
+@app.delete("/api/campaigns/{cid}")
+def delete_campaign(cid: str) -> dict:
+    try:
+        deleted = app.state.store.delete_campaign(cid)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, str(e))
+    if not deleted:
+        raise HTTPException(404, "campaign not found")
+    app.state.locks.pop(cid, None)
+    return {"deleted": True}
+
+
+@app.get("/api/campaigns/{cid}/journal")
+def journal(cid: str, limit: int = 300) -> list[dict]:
+    try:
+        app.state.store.load(cid)
+    except KeyError:
+        raise HTTPException(404, "campaign not found")
+    return app.state.store.journal(cid, limit=max(1, min(limit, 1000)))
+
+
+def _sse(event: dict[str, Any]) -> str:
+    return f"event: {event.get('type', 'message')}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+
+@app.post("/api/campaigns/{cid}/turn")
+async def turn(cid: str, body: TurnIn, request: Request):
+    try:
+        app.state.store.load(cid)
+    except KeyError:
+        raise HTTPException(404, "campaign not found")
+    gm = app.state.gm
+    stream = "text/event-stream" in request.headers.get("accept", "") or request.query_params.get("stream") == "1"
+    lock = app.state.locks.setdefault(cid, asyncio.Lock())
+
+    if not stream:
+        async with lock:
+            try:
+                return await gm.turn(cid, body.action, body.mode)
+            except Exception as e:
+                log.exception("turn_failed")
+                raise HTTPException(503, f"мастер недоступен: {e}")
+
+    async def gen():
+        q: asyncio.Queue = asyncio.Queue()
+        loop = asyncio.get_running_loop()
+
+        def emit(ev: dict) -> None:
+            loop.call_soon_threadsafe(q.put_nowait, ev)
+
+        async with lock:
+            task = asyncio.create_task(gm.turn(cid, body.action, body.mode, on_event=emit))
+            last = time.time()
+            try:
+                while True:
+                    if task.done() and q.empty():
+                        break
+                    try:
+                        ev = await asyncio.wait_for(q.get(), 0.5)
+                    except TimeoutError:
+                        if time.time() - last > 10:
+                            last = time.time()
+                            yield ": ping\n\n"
+                        continue
+                    last = time.time()
+                    yield _sse(ev)
+                    if ev.get("type") == "done":
+                        break
+                try:
+                    await task
+                except Exception as e:
+                    log.exception("turn_stream_failed")
+                    yield _sse({"type": "error", "message": f"Ход прерван: {e}"})
+            finally:
+                if not task.done():
+                    task.cancel()
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no",
+                                      "Connection": "keep-alive"})
+
+
+@app.post("/api/worlds/preview")
+async def preview_world(body: WorldBrief) -> dict:
+    gen = app.state.worldgen
+    if gen is None:
+        raise HTTPException(400, "генератор мира не настроен")
+    if body.hero not in content.heroes():
+        raise HTTPException(400, f"неизвестный герой {body.hero!r}")
+    hero = content.heroes()[body.hero]
+    try:
+        raw = await gen.generate(body.brief, hero_level=hero.level)
+        scenario = Scenario.model_validate(raw)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"генератор мира вернул ошибку: {e}")
+    return {"world": scenario.model_dump(),
+            "difficulty": content.difficulty_for(scenario, hero.level)}

@@ -93,7 +93,8 @@ def use_item(campaign_id: str, item: str) -> dict:
 
 @mcp.tool()
 def use_feature(campaign_id: str, feature: str) -> dict:
-    """Использовать умение класса: second_wind | action_surge."""
+    """Использовать умение класса: second_wind | action_surge (воин), cunning_action (плут),
+    channel_divinity (жрец, изгнание нежити)."""
     return _mutate(campaign_id, engine.use_feature, "use_feature", feature=feature)
 
 

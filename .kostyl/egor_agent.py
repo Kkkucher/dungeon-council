@@ -1,0 +1,49 @@
+"""Заглушка Егора: выбор реализации агента.
+
+Вставьте KOSTYL_API_KEY + KOSTYL_MODEL в .env — и приложение само переключится на облако.
+Без ключа работает офлайн-демо, чтобы можно было проверить интерфейс и движок.
+
+Ядро (FastAPI) не знает, что здесь внутри: оно вызывает только GameMasterAgent.turn().
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from cloud_llm import CloudChat
+from game_master import Orchestrator
+from offline_demo import DemoGameMaster
+
+
+class GameMaster:
+    def __init__(self, store, tools):
+        self.llm = None
+        if os.getenv("KOSTYL_API_KEY", "").strip():
+            self.impl = Orchestrator(store, tools, CloudChat())
+            self.llm = self.impl.llm
+        else:
+            self.impl = DemoGameMaster(store, tools)
+
+    def describe(self) -> dict:
+        return self.impl.describe()
+
+    async def health(self) -> dict:
+        return await self.impl.health()
+
+    async def turn(self, campaign_id: str, action: str, mode: str = "multi", on_event=None) -> dict:
+        return await self.impl.turn(campaign_id, action, mode, on_event)
+
+    async def aclose(self) -> None:
+        closer = getattr(self.impl, "aclose", None)
+        if closer:
+            await closer()
+        elif self.llm is not None:
+            await self.llm.aclose()
+
+
+# Совместимость с прежним именем в документации
+CloudGameMaster = GameMaster

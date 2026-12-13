@@ -27,8 +27,10 @@ os.environ["DC_DB_PATH"] = "var/eval.sqlite3"
 sys.path.insert(0, str(ROOT / "src"))
 
 from dc import engine
+from dc.factory import load_object
 from dc.llm import OllamaChat
-from dc.orchestrator import Orchestrator
+
+Orchestrator = load_object(".kostyl/game_master.py:Orchestrator")
 from dc.store import Store
 from dc.tools_client import EngineTools
 
@@ -95,7 +97,7 @@ async def run(modes: list[str], only: set[str] | None, out: Path) -> dict:
     db = ROOT / "var/eval.sqlite3"
     db.unlink(missing_ok=True)
     store = Store(db)
-    llm = OllamaChat()
+    llm = load_object(".kostyl/cloud_llm.py:CloudChat")() if os.getenv("KOSTYL_API_KEY") else OllamaChat()
     results: list[dict] = []
     async with EngineTools() as tools:
         orch = Orchestrator(store, tools, llm)
