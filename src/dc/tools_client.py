@@ -6,7 +6,7 @@ import json
 import os
 import sys
 from contextlib import AsyncExitStack
-from typing import Any
+from typing import Any, Self
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -21,7 +21,7 @@ class EngineTools:
         self.session: ClientSession | None = None
         self.tools: dict[str, dict[str, Any]] = {}
 
-    async def __aenter__(self) -> EngineTools:
+    async def __aenter__(self) -> Self:
         if self.in_memory:
             from mcp.shared.memory import create_connected_server_and_client_session
 

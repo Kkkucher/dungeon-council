@@ -6,6 +6,7 @@ single : retrieve rules → один Мастер (tool loop + проза) → [
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import time
@@ -86,7 +87,11 @@ class Orchestrator:
     async def turn(self, cid: str, action: str, mode: str = "multi") -> dict[str, Any]:
         trace_id = uuid.uuid4().hex[:10]
         t0 = time.perf_counter()
-        state = engine.public_state(self.store.load(cid))
+        snapshot = self.store.load(cid)  # снимок до хода: откат, если ход не применится
+        cur = copy.deepcopy(snapshot)
+        if engine.begin_turn(cur):  # вне боя экономия действий сбрасывается в начале каждого хода
+            self.store.save(cid, cur)
+        state = engine.public_state(cur)
         rules_ctx = self._retrieve(action, state)
         memory = self._memory(cid)
         ctx = agents.context_block(state, rules_ctx, memory)
@@ -127,9 +132,13 @@ class Orchestrator:
                 trace.append({"llm": nmsg.pop("_meta", {}), "agent": "narrator"})
                 narration = (nmsg.get("content") or "").strip()
         except LLMError as e:
+            self.store.save(cid, snapshot)  # атомарность: ход не применился — состояние как до хода
             log.error("turn_failed trace=%s err=%s", trace_id, e)
             narration = "⚠ Мастер задумался: локальная модель недоступна. Действие не применено, попробуй ещё раз."
             verdict = {"verdict": "error", "rationale": str(e), "rule_ids": [], "facts": []}
+        except Exception:
+            self.store.save(cid, snapshot)  # неожиданная ошибка тоже не должна портить состояние
+            raise
 
         cited = [rules.get(i) for i in verdict.get("rule_ids", [])]
         tool_rules = {i for step in trace if "tool" in step and isinstance(step["result"], dict)
@@ -147,8 +156,8 @@ class Orchestrator:
             "latency_s": round(time.perf_counter() - t0, 2),
         }
         self.store.add_event(cid, "turn", {k: result[k] for k in (
-            "trace_id", "mode", "action", "narration", "verdict", "rationale", "facts", "tool_calls", "llm_calls",
-            "latency_s")})
+            "trace_id", "mode", "action", "narration", "verdict", "rationale", "facts", "rules", "tool_calls",
+            "llm_calls", "latency_s")})
         log.info("turn %s", json.dumps({"trace_id": trace_id, "cid": cid, "mode": mode,
                                          "verdict": result["verdict"], "tools": [s["tool"] for s in
                                                                                  result["tool_calls"]],
