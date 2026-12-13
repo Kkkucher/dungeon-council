@@ -18,6 +18,24 @@ make eval            # single против multi: нарушения прави�
 ```
 Модели и прочие настройки — переменные `DC_*` (см. `config.example.env`).
 
+## Облачная модель (опционально)
+
+По умолчанию всё работает локально на Ollama. Если локальной машины не хватает, можно
+включить любой OpenAI-совместимый провайдер (DeepSeek, OpenAI, OpenRouter, Gemini, Groq) —
+код агентов и движка при этом не меняется:
+
+```bash
+DC_LLM_PROVIDER=openai
+DC_LLM_BASE_URL=https://api.deepseek.com/v1
+DC_LLM_API_KEY=...
+DC_ARBITER_MODEL=deepseek-chat
+DC_NARRATOR_MODEL=deepseek-chat
+```
+
+Ключ храните в `.env` (он в `.gitignore`) и не коммитьте. Важно: при облачной модели
+состояние кампании и реплики игрока уходят провайдеру, а ход перестаёт быть бесплатным —
+это отступление от NFR про приватность и стоимость, только для демо/разработки.
+
 ## Архитектура
 ```
 UI ─► FastAPI ─► Orchestrator ─► Арбитр (Qwen + MCP tools) ─► Рассказчик (Qwen, без tools)

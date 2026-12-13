@@ -27,7 +27,7 @@ os.environ["DC_DB_PATH"] = "var/eval.sqlite3"
 sys.path.insert(0, str(ROOT / "src"))
 
 from dc import engine
-from dc.llm import OllamaChat
+from dc.llm_factory import create_chat
 from dc.orchestrator import Orchestrator
 from dc.store import Store
 from dc.tools_client import EngineTools
@@ -47,7 +47,7 @@ def apply_setup(store: Store, cid: str, setup: dict) -> None:
     if "location" in setup:
         st["location"] = setup["location"]
     if setup.get("kill_enemies"):
-        for e in st["world"]["locations"][st["location"]]["enemies"]:
+        for e in st["module"]["locations"][st["location"]]["enemies"]:
             e["hp"] = 0
     if "hp" in setup:
         st["character"]["hp"]["current"] = setup["hp"]
@@ -95,14 +95,14 @@ async def run(modes: list[str], only: set[str] | None, out: Path) -> dict:
     db = ROOT / "var/eval.sqlite3"
     db.unlink(missing_ok=True)
     store = Store(db)
-    llm = OllamaChat()
+    llm = create_chat()
     results: list[dict] = []
     async with EngineTools() as tools:
         orch = Orchestrator(store, tools, llm)
         for mode in modes:
             for sc in scenarios:
                 engine.seed(42)
-                cid = store.create_campaign(f"eval-{sc['id']}", HEROES[sc["hero"]], "drunken_goose.json")
+                cid = store.create_campaign(f"eval-{sc['id']}", HEROES[sc["hero"]], "drunken_goose")
                 apply_setup(store, cid, sc.get("setup", {}))
                 before = copy.deepcopy(engine.public_state(store.load(cid)))
                 t0 = time.perf_counter()

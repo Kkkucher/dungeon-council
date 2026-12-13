@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 
 from . import engine, rules
 from .config import ROOT, settings
-from .llm import OllamaChat
+from .llm_factory import create_chat
+from .module import list_modules
 from .orchestrator import Orchestrator
 from .store import Store
 from .tools_client import EngineTools
@@ -34,7 +35,7 @@ WEB = Path(__file__).parent / "web"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.store = Store()
-    app.state.llm = OllamaChat()
+    app.state.llm = create_chat()
     async with EngineTools() as tools:
         app.state.orch = Orchestrator(app.state.store, tools, app.state.llm)
         yield
@@ -47,6 +48,7 @@ app = FastAPI(title="Dungeon Council", lifespan=lifespan)
 class NewCampaign(BaseModel):
     name: str = Field("Пьяный гусь", max_length=80)
     character: Literal["bram", "lira"] = "bram"
+    module_id: str = "drunken_goose"
 
 
 class TurnIn(BaseModel):
@@ -61,6 +63,13 @@ def index() -> FileResponse:
 
 @app.get("/api/health")
 async def health() -> dict:
+    if settings.provider != "ollama":
+        # Облачный провайдер: endpoint и ключ проверяем конфигом, без сетевого запроса.
+        ready = bool(settings.llm_base_url)
+        return {"ok": ready, "provider": settings.provider, "ollama": False,
+                "narrator": ready, "arbiter": ready,
+                "models": [settings.narrator_model, settings.arbiter_model],
+                "base_url": settings.llm_base_url, "api_key": bool(settings.llm_api_key)}
     try:
         async with httpx.AsyncClient(timeout=3) as c:
             tags = (await c.get(f"{settings.ollama_url}/api/tags")).json()
@@ -72,6 +81,11 @@ async def health() -> dict:
         return {"ok": False, "ollama": False}
 
 
+@app.get("/api/modules")
+def modules() -> list[dict]:
+    return list_modules()
+
+
 @app.get("/api/campaigns")
 def campaigns() -> list[dict]:
     return app.state.store.list_campaigns()
@@ -79,7 +93,12 @@ def campaigns() -> list[dict]:
 
 @app.post("/api/campaigns")
 def create_campaign(body: NewCampaign) -> dict:
-    cid = app.state.store.create_campaign(body.name, CHARACTERS[body.character], "drunken_goose.json")
+    try:
+        cid = app.state.store.create_campaign(body.name, CHARACTERS[body.character], body.module_id)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     return {"id": cid}
 
 
@@ -90,7 +109,7 @@ def campaign(cid: str) -> dict:
     except KeyError:
         raise HTTPException(404, "campaign not found")
     turns = [e["payload"] for e in app.state.store.events(cid, limit=30, kind="turn")]
-    return {"id": cid, "state": engine.public_state(st), "map": st["world"]["map_ascii"],
+    return {"id": cid, "state": engine.public_state(st), "map": st["module"]["campaign"]["map_ascii"],
             "background": st["character"]["background"], "turns": turns}
 
 

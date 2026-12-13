@@ -33,7 +33,7 @@ class _NoopTools:
 
 def _orch(tmp_path, llm):
     store = Store(tmp_path / "t.sqlite3")
-    cid = store.create_campaign("t", "bram_fighter.json", "drunken_goose.json")
+    cid = store.create_campaign("t", "bram_fighter.json", "drunken_goose")
     return Orchestrator(store, _NoopTools(), llm), store, cid
 
 

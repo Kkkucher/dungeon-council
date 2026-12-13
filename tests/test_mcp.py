@@ -5,7 +5,7 @@ from dc.tools_client import EngineTools
 
 async def test_mcp_tools_hide_campaign_id_and_mutate_state(tmp_path):
     mcp_server._store = Store(tmp_path / "m.sqlite3")
-    cid = mcp_server._store.create_campaign("t", "bram_fighter.json", "drunken_goose.json")
+    cid = mcp_server._store.create_campaign("t", "bram_fighter.json", "drunken_goose")
     async with EngineTools(in_memory=True) as tools:
         assert {"attack", "cast_spell", "get_state", "grant_item", "lookup_rules"} <= set(tools.tools)
         for t in tools.ollama_schema():

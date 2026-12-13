@@ -75,6 +75,7 @@
 <header>
   <h1>Dungeon <span>Council</span></h1>
   <select id="campaign"></select>
+  <select id="module"><option value="drunken_goose">Таверна «Пьяный гусь»</option></select>
   <select id="hero"><option value="bram">Брам — воин 3 ур.</option><option value="lira">Лира — волшебница 1 ур.</option></select>
   <button id="new">Новая кампания</button>
   <div class="sp"></div>
@@ -110,9 +111,21 @@ async function api(path, opts = {}) {
 async function health() {
   try {
     const h = await api("/api/health");
+    if (h.provider && h.provider !== "ollama") {
+      $("#health").innerHTML = `${esc(h.provider)} <b class="${h.ok ? "" : "bad"}">${h.ok ? "●" : "нет base URL"}</b>`;
+      return;
+    }
     $("#health").innerHTML = h.ollama ? `Ollama <b class="${h.narrator ? "" : "bad"}">${h.narrator ? "●" : "модель не найдена"}</b>`
       : `Ollama <b class="bad">не запущена</b>`;
   } catch { $("#health").textContent = "API недоступен"; }
+}
+
+async function loadModules() {
+  try {
+    const mods = await api("/api/modules");
+    $("#module").innerHTML = mods.map(m => `<option value="${m.id}">${esc(m.title)}</option>`).join("")
+      || `<option value="drunken_goose">Таверна «Пьяный гусь»</option>`;
+  } catch { /* модули недоступны — остаётся дефолтный */ }
 }
 
 async function loadCampaigns() {
@@ -202,10 +215,10 @@ $("#action").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preven
 $("#campaign").onchange = e => { cid = e.target.value; loadCampaign(); };
 $("#new").onclick = async () => {
   const hero = $("#hero").value;
-  const {id} = await api("/api/campaigns", {method: "POST", body: JSON.stringify({name: hero === "bram" ? "Пропавшая сестра" : "Украденный гримуар", character: hero})});
+  const {id} = await api("/api/campaigns", {method: "POST", body: JSON.stringify({name: hero === "bram" ? "Пропавшая сестра" : "Украденный гримуар", character: hero, module_id: $("#module").value})});
   cid = id; await loadCampaigns();
 };
-health(); loadCampaigns(); setInterval(health, 15000);
+health(); loadModules(); loadCampaigns(); setInterval(health, 15000);
 </script>
 </body>
 </html>

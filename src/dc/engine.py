@@ -77,7 +77,7 @@ def _ok(message: str, *rule_ids: str, **extra: Any) -> dict[str, Any]:
 
 # ---------- доступ к состоянию ----------
 def loc(state: dict) -> dict:
-    return state["world"]["locations"][state["location"]]
+    return state["module"]["locations"][state["location"]]
 
 
 def alive_enemies(state: dict) -> list[dict]:
@@ -365,7 +365,7 @@ def move(state: dict, location_id: str) -> dict[str, Any]:
     awake = [e for e in alive_enemies(state) if "asleep" not in e["conditions"]]
     if awake:
         return _fail("Нельзя уйти, пока рядом бодрствующие враги.", "movement.locations")
-    target = state["world"]["locations"][location_id]
+    target = state["module"]["locations"][location_id]
     key = target.get("locked_by")
     if key and state["character"]["inventory"].get(key, 0) <= 0:
         return _fail(f"Проход заперт. Нужен предмет «{key}».", "movement.locations", "items.inventory")

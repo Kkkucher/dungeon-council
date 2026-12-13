@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import DATA, settings
+from .module import load_module, validate_module
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS campaigns (
@@ -50,13 +51,16 @@ class Store:
             conn.close()
 
     # --- кампании ---
-    def create_campaign(self, name: str, character_file: str, location_file: str) -> str:
+    def create_campaign(self, name: str, character_file: str, module_id: str) -> str:
         character = json.loads((DATA / "characters" / character_file).read_text(encoding="utf-8"))
-        world = json.loads((DATA / "locations" / location_file).read_text(encoding="utf-8"))
+        module = load_module(module_id)
+        errors = validate_module(module)
+        if errors:
+            raise ValueError("модуль невалиден: " + "; ".join(errors))
         state = {
             "character": character,
-            "world": world,
-            "location": world["start"],
+            "module": module,
+            "location": module["campaign"]["start_location"],
             "turn": {"number": 1, "actions": 1, "bonus": 1, "attacks_left": 0},
         }
         cid = uuid.uuid4().hex[:12]

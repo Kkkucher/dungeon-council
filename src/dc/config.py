@@ -39,6 +39,11 @@ class Settings:
     seed: str = os.getenv("DC_SEED", "")
     max_tool_rounds: int = int(os.getenv("DC_MAX_TOOL_ROUNDS", "6"))
     llm_timeout: float = float(os.getenv("DC_LLM_TIMEOUT", "300"))
+    # Облачная модель (опционально). По умолчанию — локальная Ollama.
+    provider: str = os.getenv("DC_LLM_PROVIDER", "ollama").strip().lower()
+    llm_base_url: str = os.getenv("DC_LLM_BASE_URL", "").strip()
+    llm_api_key: str = os.getenv("DC_LLM_API_KEY", "").strip()
+    max_new_tokens: int = int(os.getenv("DC_MAX_NEW_TOKENS", "0"))
 
 
 settings = Settings()

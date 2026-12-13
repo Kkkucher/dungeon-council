@@ -10,7 +10,7 @@ def store(tmp_path):
 
 
 def new_state(store, hero="bram_fighter.json", location=None):
-    cid = store.create_campaign("t", hero, "drunken_goose.json")
+    cid = store.create_campaign("t", hero, "drunken_goose")
     st = store.load(cid)
     if location:
         st["location"] = location
@@ -70,7 +70,7 @@ def test_potion_heals_and_is_consumed(store):
 def test_loot_blocked_while_enemies_awake(store):
     st = new_state(store, location="cellar")
     assert not engine.loot(st, "серебряный ключ")["ok"]
-    for e in st["world"]["locations"]["cellar"]["enemies"]:
+    for e in st["module"]["locations"]["cellar"]["enemies"]:
         e["hp"] = 0
     assert engine.loot(st, "серебряный ключ")["ok"]
     assert st["character"]["inventory"]["серебряный ключ"] == 1
@@ -81,7 +81,7 @@ def test_movement_rules(store):
     assert not engine.move(st, "stash")["ok"]  # не соседняя
     assert engine.move(st, "cellar")["ok"]
     assert not engine.move(st, "stash")["ok"]  # враги рядом
-    for e in st["world"]["locations"]["cellar"]["enemies"]:
+    for e in st["module"]["locations"]["cellar"]["enemies"]:
         e["hp"] = 0
     res = engine.move(st, "stash")
     assert not res["ok"] and "заперт" in res["message"]
@@ -123,7 +123,7 @@ def test_begin_turn_keeps_actions_in_combat(store):
 
 def test_begin_turn_resets_after_last_enemy_killed(store):
     st = new_state(store, location="cellar")
-    for e in st["world"]["locations"]["cellar"]["enemies"]:
+    for e in st["module"]["locations"]["cellar"]["enemies"]:
         e["hp"] = 0
     st["turn"]["actions"] = 0
     assert engine.begin_turn(st)
