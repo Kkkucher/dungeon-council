@@ -1,0 +1,85 @@
+[
+  {
+    "name": "огненный снаряд",
+    "level": 0,
+    "kind": "attack",
+    "rule": "spells.fire-bolt",
+    "damage": "1d10",
+    "type": "огонь",
+    "notes": "Заговор, дальнобойная атака заклинанием."
+  },
+  {
+    "name": "луч холода",
+    "level": 0,
+    "kind": "attack",
+    "rule": "spells.ray-of-frost",
+    "damage": "1d8",
+    "type": "холод",
+    "notes": "Заговор, дальнобойная атака заклинанием."
+  },
+  {
+    "name": "волшебная стрела",
+    "level": 1,
+    "kind": "auto",
+    "rule": "spells.magic-missile",
+    "damage": "1d4+1",
+    "type": "силовое поле",
+    "darts": 3,
+    "notes": "Три дротика, попадают автоматически; за каждую ячейку выше 1-й — ещё один дротик."
+  },
+  {
+    "name": "усыпление",
+    "level": 1,
+    "kind": "sleep",
+    "rule": "spells.sleep",
+    "pool": "5d8",
+    "notes": "Не действует на нежить и конструктов."
+  },
+  {
+    "name": "огненный шар",
+    "level": 3,
+    "kind": "area",
+    "rule": "spells.fireball",
+    "damage": "8d6",
+    "type": "огонь",
+    "notes": "Недоступен волшебнице 1-го уровня; оставлен для расширения."
+  },
+  {
+    "name": "священное пламя",
+    "level": 0,
+    "kind": "save",
+    "rule": "spells.sacred-flame",
+    "damage": "1d8",
+    "type": "излучением",
+    "save_ability": "dex",
+    "notes": "Цель делает спасбросок Ловкости: при успехе урона нет."
+  },
+  {
+    "name": "лечение ран",
+    "level": 1,
+    "kind": "heal",
+    "rule": "spells.cure-wounds",
+    "heal": "1d8",
+    "add_mod": true,
+    "notes": "Действие, восстановление 1d8 + модификатор Мудрости."
+  },
+  {
+    "name": "исцеляющее слово",
+    "level": 1,
+    "kind": "heal",
+    "rule": "spells.healing-word",
+    "heal": "1d4",
+    "add_mod": true,
+    "bonus_action": true,
+    "notes": "Бонусное действие, 1d4 + модификатор Мудрости."
+  },
+  {
+    "name": "направляющий снаряд",
+    "level": 1,
+    "kind": "attack",
+    "rule": "spells.guiding-bolt",
+    "damage": "4d6",
+    "type": "излучением",
+    "notes": "Дальнобойная атака заклинанием; преимущество следующей атаки в MVP не отслеживается."
+  }
+]

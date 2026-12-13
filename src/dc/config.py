@@ -1,9 +1,9 @@
-"""Настройки из переменных окружения (и .env, если есть). Секретов нет."""
+"""Настройки из переменных окружения (и .env, если есть). Секретов в проекте нет."""
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +39,17 @@ class Settings:
     seed: str = os.getenv("DC_SEED", "")
     max_tool_rounds: int = int(os.getenv("DC_MAX_TOOL_ROUNDS", "6"))
     llm_timeout: float = float(os.getenv("DC_LLM_TIMEOUT", "300"))
+    # Швы интеграции с командой: module:Class или путь к .py:Class.
+    gm_impl: str = os.getenv("DC_GM_IMPL", ".kostyl/egor_agent.py:GameMaster")
+    world_impl: str = os.getenv("DC_WORLD_IMPL", "static")
+    chat_impl: str = os.getenv("DC_CHAT_IMPL", "core")
+    # MCP-клиент в том же процессе (быстрее, нужно для тестов и офлайн-демо).
+    mcp_inmemory: bool = os.getenv("DC_MCP_INMEMORY", "").lower() in ("1", "true", "yes")
+    # Разрешить генерацию мира через DC_WORLD_IMPL (иначе только готовые сценарии).
+    worldgen: bool = os.getenv("DC_WORLDGEN", "auto").lower() not in ("0", "false", "no")
+    cors_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
+        x.strip() for x in os.getenv("DC_CORS", "").split(",") if x.strip()
+    ))
 
 
 settings = Settings()

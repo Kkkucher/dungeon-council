@@ -27,8 +27,10 @@ os.environ["DC_DB_PATH"] = "var/eval.sqlite3"
 sys.path.insert(0, str(ROOT / "src"))
 
 from dc import engine
+from dc.factory import load_object
 from dc.llm import OllamaChat
-from dc.orchestrator import Orchestrator
+
+Orchestrator = load_object(".kostyl/game_master.py:Orchestrator")
 from dc.store import Store
 from dc.tools_client import EngineTools
 
@@ -89,13 +91,13 @@ def check(sc: dict, before: dict, after: dict, tool_calls: list[dict]) -> dict:
 
 
 async def run(modes: list[str], only: set[str] | None, out: Path) -> dict:
-    scenarios = [json.loads(line) for line in (ROOT / "eval/scenarios.jsonl").read_text().splitlines() if line.strip()]
+    scenarios = [json.loads(line) for line in (ROOT / "eval/scenarios.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     if only:
         scenarios = [s for s in scenarios if s["id"] in only]
     db = ROOT / "var/eval.sqlite3"
     db.unlink(missing_ok=True)
     store = Store(db)
-    llm = OllamaChat()
+    llm = load_object(".kostyl/cloud_llm.py:CloudChat")() if os.getenv("KOSTYL_API_KEY") else OllamaChat()
     results: list[dict] = []
     async with EngineTools() as tools:
         orch = Orchestrator(store, tools, llm)
@@ -133,9 +135,10 @@ async def run(modes: list[str], only: set[str] | None, out: Path) -> dict:
             "avg_latency_s": round(sum(r["latency_s"] for r in rows) / max(1, len(rows)), 1),
             "avg_tokens": round(sum(r["tokens"] for r in rows) / max(1, len(rows))),
         }
-    report = {"ts": time.strftime("%Y-%m-%d %H:%M"), "model": os.getenv("DC_NARRATOR_MODEL", "default"),
+    report = {"ts": time.strftime("%Y-%m-%d %H:%M"),
+              "model": os.getenv("KOSTYL_MODEL") or os.getenv("DC_NARRATOR_MODEL", "default"),
               "summary": summary, "results": results}
-    out.write_text(json.dumps(report, ensure_ascii=False, indent=2))
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print("\n| метрика | " + " | ".join(modes) + " |\n|---|" + "---|" * len(modes))
     for k in next(iter(summary.values())):
         print(f"| {k} | " + " | ".join(str(summary[m][k]) for m in modes) + " |")
