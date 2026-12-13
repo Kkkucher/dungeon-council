@@ -111,3 +111,13 @@ class Store:
         with self._conn() as c:
             rows = c.execute(q, args).fetchall()
         return [{**dict(r), "payload": json.loads(r["payload"])} for r in reversed(rows)]
+
+    def count_events(self, cid: str, kind: str | None = None) -> int:
+        """Число событий кампании (опционально по kind). Нужно для триггера летописи."""
+        q = "SELECT COUNT(*) FROM events WHERE campaign_id=?"
+        args: list[Any] = [cid]
+        if kind:
+            q += " AND kind=?"
+            args.append(kind)
+        with self._conn() as c:
+            return int(c.execute(q, args).fetchone()[0])

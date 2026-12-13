@@ -77,6 +77,19 @@ SINGLE_AGENT_SYSTEM = f"""\
 Ответ игроку: 3–6 предложений живой прозы по-русски во втором лице, без markdown."""
 
 
+CHRONICLE_SYSTEM = """\
+Ты — летописец кампании. Сожми историю в 10–15 коротких фактов по-русски, сохраняющих непрерывность
+между сессиями: важные NPC и их отношение к герою, активные и завершённые квесты, долги и обещания,
+ключевые решения игрока, текущее положение и ближайшая цель. Не выдумывай того, чего нет в <history>
+и <previous_chronicle>. Не пересказывай механику (хиты, броски, инвентарь).
+Ответ — строго один JSON-объект: {"facts": ["факт", "..."]}."""
+
+
+def chronicle_block(facts: list[str]) -> str:
+    txt = "\n".join(f"- {f}" for f in facts) or "— (летопись ещё не начата)"
+    return f"<chronicle>\n{txt}\n</chronicle>"
+
+
 def context_block(state: dict, rules: list[dict], memory: list[str]) -> str:
     import json
 

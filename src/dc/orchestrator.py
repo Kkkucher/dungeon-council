@@ -83,6 +83,24 @@ class Orchestrator:
             return res
         return None
 
+    # ---------- долговременная память (летопись) ----------
+    def _chronicle(self, cid: str) -> list[str]:
+        evs = self.store.events(cid, limit=1, kind="chronicle")
+        return (evs[0]["payload"].get("facts") if evs else []) or []
+
+    async def _make_chronicle(self, cid: str, n_turns: int) -> None:
+        history = self._memory(cid, n=10)
+        prev = self._chronicle(cid)
+        msgs = [{"role": "system", "content": agents.CHRONICLE_SYSTEM},
+                {"role": "user", "content": (
+                    "<previous_chronicle>\n" + ("\n".join(f"- {f}" for f in prev) or "—") + "\n</previous_chronicle>\n\n"
+                    "<history>\n" + ("\n".join(history) or "—") + "\n</history>")}]
+        msg = await self.llm.chat(settings.narrator_model, msgs, fmt="json", temperature=0.3)
+        data = extract_json(msg.get("content", "")) or {}
+        facts = [str(f).strip() for f in (data.get("facts") or []) if str(f).strip()][:15]
+        if facts:
+            self.store.add_event(cid, "chronicle", {"facts": facts, "turns": n_turns})
+
     # ---------- ход ----------
     async def turn(self, cid: str, action: str, mode: str = "multi") -> dict[str, Any]:
         trace_id = uuid.uuid4().hex[:10]
@@ -94,13 +112,15 @@ class Orchestrator:
         state = engine.public_state(cur)
         rules_ctx = self._retrieve(action, state)
         memory = self._memory(cid)
+        chronicle = self._chronicle(cid)
         ctx = agents.context_block(state, rules_ctx, memory)
         trace: list[dict] = []
         verdict: dict[str, Any] = {}
         try:
             if mode == "single":
                 msgs = [{"role": "system", "content": agents.SINGLE_AGENT_SYSTEM},
-                        {"role": "user", "content": f"{ctx}\n\n{agents.player_block(action)}"}]
+                        {"role": "user", "content": f"{ctx}\n\n{agents.chronicle_block(chronicle)}\n\n"
+                                                  f"{agents.player_block(action)}"}]
                 final = await self._tool_loop(cid, settings.narrator_model, msgs, agents.SINGLE_AGENT_TOOLS, trace)
                 narration = (final.get("content") or "").strip()
                 enemy = await self._auto_end_turn(cid, trace)
@@ -128,6 +148,7 @@ class Orchestrator:
                          {"role": "user", "content": (
                              f"<state>\n{json.dumps(new_state, ensure_ascii=False)}\n</state>\n\n"
                              f"<memory>\n" + "\n".join(memory) + "\n</memory>\n\n"
+                             f"{agents.chronicle_block(chronicle)}\n\n"
                              f"<verdict>\n{json.dumps(verdict, ensure_ascii=False)}\n</verdict>\n\n"
                              f"<objectives>\n{objectives_txt}\n</objectives>\n\n"
                              f"{agents.player_block(action)}")}]
@@ -164,6 +185,12 @@ class Orchestrator:
         self.store.add_event(cid, "turn", {k: result[k] for k in (
             "trace_id", "mode", "action", "narration", "verdict", "rationale", "facts", "rules", "tool_calls",
             "llm_calls", "objectives", "latency_s")})
+        n_turns = self.store.count_events(cid, "turn")
+        if n_turns % 10 == 0:
+            try:
+                await self._make_chronicle(cid, n_turns)
+            except LLMError as e:
+                log.warning("chronicle_failed trace=%s err=%s", trace_id, e)
         log.info("turn %s", json.dumps({"trace_id": trace_id, "cid": cid, "mode": mode,
                                          "verdict": result["verdict"], "tools": [s["tool"] for s in
                                                                                  result["tool_calls"]],
