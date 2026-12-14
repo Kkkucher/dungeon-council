@@ -10,7 +10,7 @@
 ```env
 KOSTYL_API_URL=https://api.deepseek.com/v1   # любой OpenAI-совместимый endpoint
 KOSTYL_API_KEY=sk-...
-KOSTYL_MODEL=deepseek-chat
+KOSTYL_MODEL=deepseek-flash
 ```
 
 Ничего больше менять не нужно. `egor_agent.py:GameMaster` при наличии ключа поднимает

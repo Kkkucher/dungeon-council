@@ -3,7 +3,7 @@
 Читает .env:
   KOSTYL_API_URL   — база, например https://api.deepseek.com/v1 или https://openrouter.ai/api/v1
   KOSTYL_API_KEY   — ключ
-  KOSTYL_MODEL     — модель, например deepseek-chat
+  KOSTYL_MODEL     — модель, например deepseek-flash (дешёвая) или deepseek-chat
   KOSTYL_TIMEOUT   — таймаут, секунды (по умолчанию 120)
 
 Ядро про этот файл не знает: он подключается через DC_CHAT_IMPL или DC_GM_IMPL.
@@ -32,7 +32,7 @@ class CloudChat:
     def __init__(self, base_url: str | None = None, api_key: str | None = None, model: str | None = None):
         self.base_url = (base_url or _env("KOSTYL_API_URL", "https://api.deepseek.com/v1")).rstrip("/")
         self.api_key = api_key or _env("KOSTYL_API_KEY")
-        self.model = model or _env("KOSTYL_MODEL") or "deepseek-chat"
+        self.model = model or _env("KOSTYL_MODEL") or "deepseek-flash"
         self.timeout = float(_env("KOSTYL_TIMEOUT", "120"))
         self.client = httpx.AsyncClient(timeout=self.timeout)
 
