@@ -161,12 +161,15 @@ class Orchestrator:
                    on_event: EventSink | None = None) -> dict[str, Any]:
         trace_id = uuid.uuid4().hex[:10]
         t0 = time.perf_counter()
+        snapshot = self.store.load(cid)  # снимок до хода: откат, если ход не применится
         chronicle = self._chronicle_update(cid)
         if chronicle:
             self._emit(on_event, type="stage", stage="memory", status="done",
                        detail=f"летопись: {len(chronicle)} факт(ов)")
         self._emit(on_event, type="stage", stage="rules", status="run", label="Сверяю правила")
         raw_state = self.store.load(cid)
+        if engine.begin_turn(raw_state):  # вне боя экономия действий сбрасывается в начале каждого хода
+            self.store.save(cid, raw_state)
         state = engine.public_state(raw_state)
         rules_ctx = self._retrieve(action, state)
         memory = self._memory(cid, raw_state)
@@ -226,17 +229,16 @@ class Orchestrator:
                 narration = (nmsg.get("content") or "").strip()
                 self._emit(on_event, type="stage", stage="narrator", status="done")
         except LLMError as e:
+            self.store.save(cid, snapshot)  # атомарность: ход не применился — состояние как до хода
             error = str(e)
-            partial = bool([s for s in trace if "tool" in s])
             log.error("turn_failed trace=%s err=%s", trace_id, e)
-            if partial:
-                narration = ("⚠ Мастер замолчал посреди хода. Часть действий движка уже применилась — "
-                             "проверьте лист персонажа и повторите заявку при необходимости.")
-            else:
-                narration = ("⚠ Мастер задумался: модель недоступна. Действие не применено, "
-                             "состояние не изменилось.")
+            narration = ("⚠ Мастер задумался: модель недоступна. Действие не применено, "
+                         "состояние не изменилось.")
             verdict = {"verdict": "error", "rationale": error, "rule_ids": [], "facts": []}
-            self._emit(on_event, type="error", message=narration, detail=error, partial=partial)
+            self._emit(on_event, type="error", message=narration, detail=error, partial=False)
+        except Exception:
+            self.store.save(cid, snapshot)  # неожиданная ошибка тоже не должна портить состояние
+            raise
 
         cited = [rules.get(i) for i in verdict.get("rule_ids", [])]
         tool_rules = {i for step in trace if "tool" in step and isinstance(step["result"], dict)

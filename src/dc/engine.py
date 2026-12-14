@@ -501,6 +501,19 @@ def move(state: dict, location_id: str) -> dict[str, Any]:
     return _ok(f"Персонаж переходит в «{target['title']}».", "movement.locations")
 
 
+def begin_turn(state: dict) -> bool:
+    """Начало хода: вне боя экономия действий не применяется, поэтому сбрасываем её.
+
+    В бою (есть бодрствующие враги) ход завершается через end_turn — здесь ничего не трогаем.
+    Возвращает True, если состояние изменилось и его нужно сохранить.
+    """
+    awake = [e for e in alive_enemies(state) if "asleep" not in e["conditions"]]
+    if awake:
+        return False
+    state["turn"].update(actions=1, bonus=1, attacks_left=0, sneak_used=False)
+    return True
+
+
 def end_turn(state: dict) -> dict[str, Any]:
     """Завершить ход: враги атакуют, экономия действий восстанавливается."""
     c = state["character"]

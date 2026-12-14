@@ -7,6 +7,7 @@ import pytest
 
 from dc import mcp_server
 from dc.factory import load_object
+from dc.llm import LLMError
 from dc.models import Scenario
 from dc.store import Store
 from dc.tools_client import EngineTools
@@ -177,3 +178,42 @@ async def test_cloud_facade_runs_full_turn(tmp_path, monkeypatch):
         assert assistant_with_tool["reasoning_content"] == "Нужно проверить Внимательность."
     finally:
         server.shutdown()
+
+# ---------- этап 0 (перенос из feat/game-master-agent) ----------
+
+def test_arbiter_has_no_gm_mutation_tools():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(".kostyl").resolve()))
+    import prompts
+
+    assert not (prompts.ARBITER_TOOLS & prompts.GM_TOOLS)
+    assert "roll_dice" in prompts.ARBITER_TOOLS
+    assert "attack" in prompts.ARBITER_TOOLS
+    assert "grant_item" not in prompts.ARBITER_TOOLS
+
+
+class _FailingLLM:
+    async def chat(self, *args, **kwargs):
+        raise LLMError("model down")
+
+
+class _NoopTools:
+    def ollama_schema(self, allowed=None):
+        return []
+
+    async def call(self, *args, **kwargs):
+        return {"ok": False, "message": "noop"}
+
+
+async def test_turn_rolls_back_state_on_llm_error(tmp_path):
+    Orchestrator = load_object(".kostyl/game_master.py:Orchestrator")
+    store = Store(tmp_path / "atomic.sqlite3")
+    cid = store.create_campaign("c", hero_id="bram", scenario_id="missing_sister")
+    orch = Orchestrator(store, _NoopTools(), _FailingLLM())
+    before = store.load(cid)
+    res = await orch.turn(cid, "осматриваюсь", "multi")
+    after = store.load(cid)
+    assert res["verdict"] == "error"
+    assert after == before
