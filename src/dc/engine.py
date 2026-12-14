@@ -133,6 +133,35 @@ def _damage_enemy(state: dict, enemy: dict, amount: int,
     return message, dealt
 
 
+def npcs_here(state: dict) -> list[dict[str, Any]]:
+    """NPC текущей локации (реестр из сценария). Рассказчик использует их вместо выдуманных."""
+    here_id = state["location"]
+    return [
+        {"id": nid, "name": npc.get("name"), "description": npc.get("description"), "role": npc.get("role")}
+        for nid, npc in (state["world"].get("npcs") or {}).items()
+        if npc.get("location") == here_id
+    ]
+
+
+def quests_summary(state: dict) -> list[dict[str, Any]]:
+    """Сводка квестов: id, title, текущая цель (или None), флаг завершённости."""
+    specs = state["world"].get("quests") or {}
+    qs = state.get("quests") or {}
+    out = []
+    for qid, spec in specs.items():
+        stages = spec.get("stages") or []
+        idx = qs.get(qid, {}).get("stage_index", 0)
+        completed = idx >= len(stages)
+        objective = None if completed else stages[idx].get("objective")
+        out.append({"id": qid, "title": spec.get("title"), "objective": objective, "completed": completed})
+    return out
+
+
+def active_objectives(state: dict) -> list[str]:
+    """Активные цели («что дальше») для шага директора."""
+    return [q["objective"] for q in quests_summary(state) if q["objective"]]
+
+
 def public_state(state: dict) -> dict[str, Any]:
     """Сводка для агентов и UI (без служебных полей)."""
     c = state["character"]
@@ -153,6 +182,7 @@ def public_state(state: dict) -> dict[str, Any]:
             "id": state["location"], "title": here["title"], "description": here["description"],
             "exits": here["exits"], "loot": here["loot"], "locked_by": here.get("locked_by"),
             "ambient": here.get("ambient"),
+            "npcs": npcs_here(state),
             "enemies": [
                 {k: e.get(k) for k in ("id", "name", "kind", "ac", "hp", "hp_max", "conditions", "attacks",
                                         "xp", "notes")}
@@ -161,6 +191,7 @@ def public_state(state: dict) -> dict[str, Any]:
         },
         "visited": state.get("visited", [state["location"]]),
         "progress": {**state.get("progress", {}), "xp": c.get("xp", 0)},
+        "quests": quests_summary(state),
     }
 
 
@@ -593,3 +624,45 @@ def gm_damage(state: dict, amount: int, justification: str = "") -> dict[str, An
     if c["hp"]["current"] == 0 and "unconscious" not in c["conditions"]:
         c["conditions"].append("unconscious")
     return _ok(f"Персонаж получает {amount} урона ({justification or 'окружение'}).", "combat.damage")
+
+
+# ---------- квесты (меняются только движком по триггерам, не Арбитром) ----------
+def _trigger_met(state: dict, qid: str, trigger: dict[str, Any] | None) -> bool:
+    if not trigger:
+        return True  # стадия без триггера завершается сразу
+    t = trigger.get("type")
+    if t == "has_item":
+        return state["character"]["inventory"].get(trigger.get("item"), 0) > 0
+    if t == "at_location":
+        return state["location"] == trigger.get("location")
+    if t == "has_flag":
+        flags = (state.get("quests") or {}).get(qid, {}).get("flags") or {}
+        return bool(flags.get(trigger.get("flag")))
+    return False
+
+
+def advance_quests(state: dict) -> list[dict[str, Any]]:
+    """Продвинуть квесты, чей текущий триггер выполнен. Возвращает завершённые стадии.
+
+    Вызывается движком после каждой успешной мутации (см. mcp_server._mutate).
+    Награда выдаётся в инвентарь детерминированно — LLM в этом не участвует.
+    """
+    specs = state["world"].get("quests") or {}
+    qs = state.setdefault("quests", {})
+    updates: list[dict[str, Any]] = []
+    for qid, spec in specs.items():
+        q = qs.setdefault(qid, {"stage_index": 0, "flags": {}})
+        stages = spec.get("stages") or []
+        while q["stage_index"] < len(stages):
+            stage = stages[q["stage_index"]]
+            if not _trigger_met(state, qid, stage.get("trigger")):
+                break
+            q["stage_index"] += 1
+            if stage.get("set_flag"):
+                q.setdefault("flags", {})[stage["set_flag"]] = True
+            reward = stage.get("reward")
+            if reward:
+                inv = state["character"]["inventory"]
+                inv[reward] = inv.get(reward, 0) + 1
+            updates.append({"quest": qid, "stage": stage.get("id"), "objective": stage.get("objective")})
+    return updates

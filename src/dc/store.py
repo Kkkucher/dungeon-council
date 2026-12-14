@@ -68,6 +68,7 @@ class Store:
             "turn": {"number": 1, "actions": 1, "bonus": 1, "attacks_left": 0},
             "visited": [world["start"]],
             "progress": {"started_at": time.time()},
+            "quests": {qid: {"stage_index": 0, "flags": {}} for qid in world.get("quests", {})},
             "meta": {"hero_id": character["id"], "scenario_id": world["id"], "mode": mode},
         }
         cid = uuid.uuid4().hex[:12]

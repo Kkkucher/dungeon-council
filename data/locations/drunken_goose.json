@@ -305,5 +305,42 @@
       "w": 190,
       "h": 120
     }
+  },
+  "npcs": {
+    "innkeeper": {
+      "id": "innkeeper",
+      "name": "Трактирщик Марло",
+      "location": "hall",
+      "description": "Нервно протирает кружки и поглядывает на люк в погреб.",
+      "role": "информатор"
+    }
+  },
+  "quests": {
+    "find_sister": {
+      "id": "find_sister",
+      "title": "Пропавшая сестра",
+      "description": "В тайнике контрабандистов лежит письмо с именем сестры — с него начинается след.",
+      "giver": "innkeeper",
+      "stages": [
+        {
+          "id": "letter",
+          "objective": "Найти письмо контрабандистов в тайнике",
+          "trigger": {
+            "type": "has_item",
+            "item": "письмо контрабандистов"
+          },
+          "reward": "зелье лечения",
+          "set_flag": "letter_found"
+        },
+        {
+          "id": "medallion",
+          "objective": "Найти медальон сестры в канализации",
+          "trigger": {
+            "type": "has_item",
+            "item": "медальон сестры"
+          }
+        }
+      ]
+    }
   }
 }

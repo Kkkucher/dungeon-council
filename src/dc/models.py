@@ -148,6 +148,36 @@ class Location(BaseModel):
     ambient: str | None = None
 
 
+class Npc(BaseModel):
+    """Не-враждебный персонаж (реестр сценария)."""
+
+    id: str
+    name: str
+    location: str
+    description: str = ""
+    role: str = ""
+
+
+class QuestStage(BaseModel):
+    """Стадия квеста. Триггер — условие завершения, которое проверяет движок (не Арбитр)."""
+
+    id: str
+    objective: str
+    trigger: dict[str, str] | None = None  # {"type": "has_item"|"at_location"|"has_flag", ...}
+    reward: str | None = None
+    set_flag: str | None = None
+
+
+class Quest(BaseModel):
+    """Квест сценария: стадии продвигает движок по триггерам, награду выдаёт тоже движок."""
+
+    id: str
+    title: str
+    description: str = ""
+    giver: str | None = None  # id npc
+    stages: list[QuestStage] = Field(default_factory=list)
+
+
 class Scenario(BaseModel):
     """Сценарий = мир кампании. Дамир генерирует ровно эту структуру."""
 
@@ -163,6 +193,8 @@ class Scenario(BaseModel):
     locations: dict[str, Location]
     layout: dict[str, dict[str, float]] = Field(default_factory=dict)  # id -> {x, y} для графа
     map_ascii: list[str] = Field(default_factory=list)
+    npcs: dict[str, Npc] = Field(default_factory=dict)
+    quests: dict[str, Quest] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _world_consistency(self) -> Scenario:
@@ -180,6 +212,22 @@ class Scenario(BaseModel):
         ids = [e.id for loc in self.locations.values() for e in loc.enemies]
         if len(ids) != len(set(ids)):
             raise ValueError("id врагов должны быть уникальны в пределах мира")
+        for nid, npc in self.npcs.items():
+            if npc.location not in self.locations:
+                raise ValueError(f"npc {nid}: локация {npc.location!r} не существует")
+        for qid, quest in self.quests.items():
+            if quest.giver and quest.giver not in self.npcs:
+                raise ValueError(f"квест {qid}: giver {quest.giver!r} не найден")
+            for stage in quest.stages:
+                if not stage.objective:
+                    raise ValueError(f"квест {qid}: стадия без objective")
+                trig = stage.trigger
+                if trig:
+                    t = trig.get("type")
+                    if t not in ("has_item", "at_location", "has_flag"):
+                        raise ValueError(f"квест {qid}: неизвестный триггер {t!r}")
+                    if t == "at_location" and trig.get("location") not in self.locations:
+                        raise ValueError(f"квест {qid}: триггер at_location ссылается на {trig.get('location')!r}")
         return self
 
 

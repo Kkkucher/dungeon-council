@@ -216,6 +216,8 @@ class Orchestrator:
                 if enemy:
                     verdict.setdefault("facts", []).append(f"Ход врагов: {enemy['message']}")
                 new_state = engine.public_state(self.store.load(cid))
+                objectives = [q["objective"] for q in new_state.get("quests", []) if q.get("objective")]
+                objectives_txt = "\n".join(f"- {o}" for o in objectives) or "— (явных целей нет)"
                 self._emit(on_event, type="stage", stage="narrator", status="run",
                            label="Рассказчик пишет сцену")
                 nmsgs = [{"role": "system", "content": agents.NARRATOR_SYSTEM},
@@ -223,6 +225,7 @@ class Orchestrator:
                              f"<state>\n{json.dumps(new_state, ensure_ascii=False)}\n</state>\n\n"
                              f"<memory>\n" + "\n".join(memory) + "\n</memory>\n\n"
                              f"<verdict>\n{json.dumps(verdict, ensure_ascii=False)}\n</verdict>\n\n"
+                             f"<objectives>\n{objectives_txt}\n</objectives>\n\n"
                              f"{agents.player_block(action)}")}]
                 nmsg = await self.llm.chat(settings.narrator_model, nmsgs, temperature=0.8)
                 trace.append({"llm": nmsg.pop("_meta", {}), "agent": "narrator"})
@@ -246,13 +249,16 @@ class Orchestrator:
         for i in tool_rules:
             if i not in verdict.get("rule_ids", []):
                 cited.append(rules.get(i))
+        final_state = engine.public_state(self.store.load(cid))
+        objectives = [q["objective"] for q in final_state.get("quests", []) if q.get("objective")]
         result = {
             "trace_id": trace_id, "mode": mode, "action": action, "narration": narration,
             "verdict": verdict.get("verdict"), "rationale": verdict.get("rationale"), "facts": verdict.get("facts"),
             "rules": [{"id": r.id, "title": r.title, "text": r.text} for r in cited if r],
             "tool_calls": [s for s in trace if "tool" in s],
             "llm_calls": [s["llm"] for s in trace if "llm" in s],
-            "state": engine.public_state(self.store.load(cid)),
+            "state": final_state,
+            "objectives": objectives,
             "latency_s": round(time.perf_counter() - t0, 2),
             "error": error, "partial": partial,
         }
