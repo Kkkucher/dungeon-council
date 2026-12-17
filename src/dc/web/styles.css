@@ -576,3 +576,9 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; box-sh
 .pending-banner { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
   color: var(--accent); margin-bottom: 8px; }
 .pending-actions { display: flex; gap: 10px; margin-top: 10px; }
+
+/* --- память (летопись) --- */
+.memory-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.memory-fact { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.memory-text { font-size: 13px; }
+.memory-actions { display: flex; gap: 12px; margin-top: 6px; }

@@ -124,5 +124,30 @@
       (rows || '<p class="empty-line">Журнал пуст.</p>');
   }
 
-  DC.panels = {why: why, scene: scene, journal: journal};
+  function memory() {
+    var box = document.getElementById('tab-memory');
+    if (!box || !DC.state.campaign) { return; }
+    box.innerHTML = '<p class="empty-line">Загружаю…</p>';
+    fetch('/api/campaigns/' + encodeURIComponent(DC.state.campaign.id) + '/memory')
+      .then(function (r) { return r.json(); })
+      .then(function (d) { renderMemoryList(box, d.facts || []); })
+      .catch(function () { box.innerHTML = '<p class="empty-line">Память недоступна.</p>'; });
+  }
+
+  function renderMemoryList(box, facts) {
+    var head = '<div class="memory-head"><span class="micro">Летопись · ' + facts.length + ' ' +
+      plural(facts.length, 'факт', 'факта', 'фактов') + '</span></div>';
+    if (!facts.length) {
+      box.innerHTML = head + '<p class="empty-line">Летопись пуста. Факты появятся после нескольких подтверждённых ходов.</p>';
+      return;
+    }
+    box.innerHTML = head + facts.map(function (f, i) {
+      return '<div class="memory-fact"><div class="memory-text">' + esc(f) + '</div>' +
+        '<div class="memory-actions">' +
+        '<button type="button" class="link-button" data-mem-edit="' + i + '">изменить</button>' +
+        '<button type="button" class="link-button danger" data-mem-del="' + i + '">удалить</button></div></div>';
+    }).join('');
+  }
+
+  DC.panels = {why: why, scene: scene, journal: journal, memory: memory};
 })();

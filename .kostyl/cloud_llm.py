@@ -34,6 +34,7 @@ class CloudChat:
         self.api_key = api_key or _env("KOSTYL_API_KEY")
         self.model = model or _env("KOSTYL_MODEL") or "deepseek-flash"
         self.timeout = float(_env("KOSTYL_TIMEOUT", "120"))
+        self.max_tokens = int(_env("KOSTYL_MAX_TOKENS", "1024") or "0")
         self.client = httpx.AsyncClient(timeout=self.timeout)
 
     async def aclose(self) -> None:
@@ -108,6 +109,8 @@ class CloudChat:
             "temperature": temperature,
             "stream": False,
         }
+        if self.max_tokens > 0:
+            body["max_tokens"] = self.max_tokens
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"

@@ -88,6 +88,10 @@ class TurnIn(BaseModel):
     mode: Literal["multi", "single"] = "multi"
 
 
+class FactIn(BaseModel):
+    fact: str = Field(..., min_length=1, max_length=500)
+
+
 class WorldBrief(BaseModel):
     brief: str = Field(..., min_length=10, max_length=2000)
     hero: str = "bram"
@@ -302,6 +306,44 @@ def discard_turn(cid: str, pending_id: str) -> dict:
     except KeyError:
         raise HTTPException(404, "campaign not found")
     return {"discarded": app.state.gm.discard_turn(pending_id)}
+
+
+# ---------- память (просмотр/правка/удаление) ----------
+@app.get("/api/campaigns/{cid}/memory")
+def memory(cid: str) -> dict:
+    try:
+        st = app.state.store.load(cid)
+    except KeyError:
+        raise HTTPException(404, "campaign not found")
+    return {"facts": list(st.get("chronicle", []))}
+
+
+@app.put("/api/campaigns/{cid}/memory/{index}")
+def memory_edit(cid: str, index: int, body: FactIn) -> dict:
+    try:
+        st = app.state.store.load(cid)
+    except KeyError:
+        raise HTTPException(404, "campaign not found")
+    facts = st.setdefault("chronicle", [])
+    if not (0 <= index < len(facts)):
+        raise HTTPException(404, "факт не найден")
+    facts[index] = body.fact
+    app.state.store.save(cid, st)
+    return {"facts": list(facts)}
+
+
+@app.delete("/api/campaigns/{cid}/memory/{index}")
+def memory_delete(cid: str, index: int) -> dict:
+    try:
+        st = app.state.store.load(cid)
+    except KeyError:
+        raise HTTPException(404, "campaign not found")
+    facts = st.setdefault("chronicle", [])
+    if not (0 <= index < len(facts)):
+        raise HTTPException(404, "факт не найден")
+    facts.pop(index)
+    app.state.store.save(cid, st)
+    return {"facts": list(facts)}
 
 
 @app.post("/api/worlds/preview")

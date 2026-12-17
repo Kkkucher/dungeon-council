@@ -615,6 +615,30 @@
     });
     $$('.tab-pane').forEach(function (p) { p.classList.toggle('active', p.getAttribute('data-pane') === name); });
     if (name === 'journal') { refreshJournal(); }
+    if (name === 'memory') { renderMemory(); }
+  }
+  function renderMemory() { DC.panels.memory(); }
+
+  async function editMemory(index) {
+    if (!S.campaign) { return; }
+    var cur = prompt('Исправить факт летописи:', (S.campaign.state && (S.campaign.state.chronicle || [])[index]) || '');
+    if (cur == null || !cur.trim()) { return; }
+    try {
+      await api('/api/campaigns/' + encodeURIComponent(S.campaign.id) + '/memory/' + index,
+        {method: 'PUT', body: JSON.stringify({fact: cur.trim()})});
+      renderMemory();
+      toast('Факт обновлён.');
+    } catch (e) { toast('Не удалось изменить: ' + e.message, 'bad'); }
+  }
+
+  async function deleteMemory(index) {
+    if (!S.campaign) { return; }
+    if (!window.confirm('Удалить факт из летописи?')) { return; }
+    try {
+      await api('/api/campaigns/' + encodeURIComponent(S.campaign.id) + '/memory/' + index, {method: 'DELETE'});
+      renderMemory();
+      toast('Факт удалён.');
+    } catch (e) { toast('Не удалось удалить: ' + e.message, 'bad'); }
   }
   async function refreshJournal() {
     if (!S.campaign) { return; }
@@ -737,6 +761,10 @@
       }
       if (e.target.closest('[data-open-map]')) { openMap(); return; }
       if (e.target.closest('[data-journal-refresh]')) { refreshJournal(); return; }
+      var memEdit = e.target.closest('[data-mem-edit]');
+      if (memEdit) { editMemory(Number(memEdit.getAttribute('data-mem-edit'))); return; }
+      var memDel = e.target.closest('[data-mem-del]');
+      if (memDel) { deleteMemory(Number(memDel.getAttribute('data-mem-del'))); return; }
       var why = e.target.closest('[data-why]');
       if (why) {
         var i = Number(why.getAttribute('data-why'));
