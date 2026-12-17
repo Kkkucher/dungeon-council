@@ -21,9 +21,11 @@ from . import content, engine, rules
 from . import profile as profile_mod
 from .config import ROOT, settings
 from .factory import build_gm, build_worldgen
+from .llm import OllamaChat
 from .models import Scenario
 from .store import Store
 from .tools_client import EngineTools
+from .ui_agent import MAX_DESCRIPTION_LEN, UIDesigner, default_layout, sanitize_layout
 
 LOG_DIR = ROOT / "var" / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -50,6 +52,11 @@ async def lifespan(app: FastAPI):
     tools = await tools_ctx.__aenter__()
     app.state.tools_ctx = tools_ctx
     app.state.gm = build_gm(app.state.store, tools)
+    # Оформитель использует тот же LLM-клиент, что и мастер (облако DeepSeek при KOSTYL_API_KEY,
+    # иначе локальная Ollama); ядро не импортирует облачные модули напрямую.
+    gm_llm = getattr(app.state.gm, "llm", None)
+    app.state.ui_llm = gm_llm if gm_llm is not None else OllamaChat()
+    app.state.ui = UIDesigner(app.state.ui_llm)
     try:
         app.state.worldgen = build_worldgen()
         app.state.worldgen_error = None
@@ -65,6 +72,9 @@ async def lifespan(app: FastAPI):
         llm = getattr(app.state.gm, "llm", None)
         if llm is not None and hasattr(llm, "aclose"):
             await llm.aclose()
+        ui_llm = getattr(app.state, "ui_llm", None)
+        if ui_llm is not None and ui_llm is not llm and hasattr(ui_llm, "aclose"):
+            await ui_llm.aclose()
         await tools_ctx.__aexit__(None, None, None)
 
 
@@ -101,6 +111,10 @@ class ProfileIn(BaseModel):
 class WorldBrief(BaseModel):
     brief: str = Field(..., min_length=10, max_length=2000)
     hero: str = "bram"
+
+
+class UIRequest(BaseModel):
+    description: str = Field(..., min_length=1, max_length=MAX_DESCRIPTION_LEN)
 
 
 # ---------- служебное ----------
@@ -378,3 +392,42 @@ async def preview_world(body: WorldBrief) -> dict:
         raise HTTPException(502, f"генератор мира вернул ошибку: {e}")
     return {"world": scenario.model_dump(),
             "difficulty": content.difficulty_for(scenario, hero.level)}
+
+
+# ---------- интерфейс игрока (агент-Оформитель) ----------
+def _ui_layout(cid: str) -> dict:
+    ev = app.state.store.events(cid, limit=1, kind="ui_layout")
+    return sanitize_layout(ev[-1]["payload"]["layout"]) if ev else default_layout()
+
+
+def _ui_require(cid: str) -> dict:
+    try:
+        return app.state.store.load(cid)
+    except KeyError:
+        raise HTTPException(404, "campaign not found")
+
+
+@app.get("/api/campaigns/{cid}/ui")
+def get_ui(cid: str) -> dict:
+    _ui_require(cid)
+    ev = app.state.store.events(cid, limit=1, kind="ui_layout")
+    return {"layout": _ui_layout(cid), "customized": bool(ev)}
+
+
+@app.post("/api/campaigns/{cid}/ui")
+async def design_ui(cid: str, body: UIRequest) -> dict:
+    st = engine.public_state(_ui_require(cid))
+    res = await app.state.ui.design(body.description, _ui_layout(cid), st)
+    if res["ok"]:
+        app.state.store.add_event(cid, "ui_layout", {"description": body.description, "layout": res["layout"],
+                                                     "llm": res["llm"]})
+    res["customized"] = res["ok"]
+    return res
+
+
+@app.delete("/api/campaigns/{cid}/ui")
+def reset_ui(cid: str) -> dict:
+    _ui_require(cid)
+    layout = default_layout()
+    app.state.store.add_event(cid, "ui_layout", {"description": "сброс", "layout": layout, "llm": None})
+    return {"layout": layout, "customized": False}

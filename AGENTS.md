@@ -12,6 +12,8 @@
 - `src/dc/models.py`, `src/dc/content.py` — схемы и реестр контента.
 - `src/dc/rules.py` + `data/rules/*.md` — справочник.
 - `src/dc/api.py` — FastAPI + SSE; только вызывает агента и отдаёт результат.
+- `src/dc/ui_agent.py` — агент-Оформитель: описание игрока → JSON-раскладка UI; `sanitize_layout` — граница
+  безопасности (только виджеты/палитры из каталога). Новый виджет → каталог `WIDGETS` + рендерер в `app.js`.
 - `src/dc/web/` — `index.html`, `styles.css`, `app.js`, `panels.js`, `map.js`; без сборки.
 - `.kostyl/` — ВРЕМЕННЫЕ реализации Егора и Дамира: промпты, оркестратор, облако, демо, генератор.
 - `data/` — `characters`, `locations`, `bestiary`, `items`, `spells`, `rules`.

@@ -6,9 +6,11 @@
   var S = {
     catalog: null, health: null, campaigns: [], hero: null, scenario: null,
     campaign: null, turns: [], selectedTurn: null, journal: [],
-    mode: 'multi', tab: 'why', busy: false, lastError: null
+    mode: 'multi', tab: 'why', busy: false, lastError: null, layout: null
   };
   DC.state = S;
+
+  var widgetCollapsed = {};
 
   var CLASS_RU = {fighter: 'Воин', wizard: 'Волшебница', rogue: 'Плут', cleric: 'Жрец'};
   var ABILITY_RU = {str: 'СИЛ', dex: 'ЛОВ', con: 'ТЕЛ', int: 'ИНТ', wis: 'МДР', cha: 'ХАР'};
@@ -19,6 +21,39 @@
   var MODE_RU = {multi: 'Арбитр + Рассказчик', single: 'Один агент'};
   var DIFF_CLASS = {'легко': 'easy', 'средне': 'medium', 'тяжело': 'hard', 'смертельно': 'deadly'};
   var ENT = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+
+  var TITLES = {hero: 'Персонаж', hp: 'Хиты', abilities: 'Характеристики', turn: 'Ход', resources: 'Ресурсы',
+    spells: 'Заклинания', inventory: 'Инвентарь', location: 'Локация', enemies: 'Враги', map: 'Карта',
+    quick_actions: 'Быстрые заявки', why: 'Обоснование'};
+  var FONTS = {serif: 'var(--serif)', sans: 'var(--sans)', mono: 'var(--mono)'};
+  var WIDTHS = {narrow: '600px', normal: '760px', wide: '940px'};
+  var PALETTES = {
+    tavern: {bg: '#14110f', bg2: '#100d0c', surface: '#1d1916', surface2: '#26211d', ink: '#ece3d6', ink2: '#c9bdaa',
+      muted: '#a39584', faint: '#7a6e5f', line: '#3a322b', lineStrong: '#4a4139', accent: '#d9a441', accent2: '#c08a2c',
+      danger: '#d1603d', success: '#7fb069', gold: '#d9a441', onAccent: '#1a1408',
+      mapBg: '#15110e', room: '#1d1916', roomVisited: '#26312a', roomCurrent: '#3a2f1d', corridor: '#3a322b',
+      dot: 'rgba(236,227,214,.05)', shadow: '0 18px 40px rgba(0,0,0,.45)'},
+    parchment: {bg: '#efe6d2', bg2: '#e6dbc3', surface: '#f7f0e1', surface2: '#e6dbc3', ink: '#2b2116', ink2: '#4a3c2a',
+      muted: '#6e5d47', faint: '#9c8a6d', line: '#cdbd9c', lineStrong: '#b3a079', accent: '#8a4b16', accent2: '#6f3c0f',
+      danger: '#a83a22', success: '#4f7a3a', gold: '#a06a10', onAccent: '#fbf5e8',
+      mapBg: '#e7dcc3', room: '#f6eedc', roomVisited: '#dde4c9', roomCurrent: '#f2d9c2', corridor: '#c9bca7',
+      dot: 'rgba(43,33,22,.06)', shadow: '0 18px 40px rgba(50,38,20,.12)'},
+    night: {bg: '#0f1420', bg2: '#0b0f18', surface: '#161c2b', surface2: '#1e2638', ink: '#dde4f0', ink2: '#b6c2d8',
+      muted: '#8a97b0', faint: '#64718c', line: '#2c3650', lineStrong: '#3d4a6a', accent: '#7fa7e0', accent2: '#5f88c4',
+      danger: '#d46a6a', success: '#6fb59a', gold: '#d9b36a', onAccent: '#0c1220',
+      mapBg: '#0d121c', room: '#161c2b', roomVisited: '#1e2a35', roomCurrent: '#24324a', corridor: '#2c3650',
+      dot: 'rgba(221,228,240,.045)', shadow: '0 18px 40px rgba(0,0,0,.5)'},
+    crypt: {bg: '#0c0a0a', bg2: '#080707', surface: '#151112', surface2: '#1d1718', ink: '#e6dcdc', ink2: '#c4b2b2',
+      muted: '#8f8183', faint: '#6a5e60', line: '#33282a', lineStrong: '#463638', accent: '#c0392b', accent2: '#9e2f23',
+      danger: '#e0533f', success: '#7fa06a', gold: '#d08a3a', onAccent: '#fff4f2',
+      mapBg: '#0d0b0b', room: '#151112', roomVisited: '#22201c', roomCurrent: '#2e1c1c', corridor: '#33282a',
+      dot: 'rgba(230,220,220,.045)', shadow: '0 18px 40px rgba(0,0,0,.55)'},
+    forest: {bg: '#101611', bg2: '#0c120d', surface: '#172019', surface2: '#1f2a21', ink: '#e3eadb', ink2: '#c2cdb6',
+      muted: '#93a38c', faint: '#6b7a64', line: '#2f3e31', lineStrong: '#41543f', accent: '#a3c46a', accent2: '#83a04f',
+      danger: '#d1603d', success: '#7fb069', gold: '#d9a441', onAccent: '#141c0e',
+      mapBg: '#0e130f', room: '#172019', roomVisited: '#1f2c22', roomCurrent: '#2c3a24', corridor: '#2f3e31',
+      dot: 'rgba(227,234,219,.045)', shadow: '0 18px 40px rgba(0,0,0,.5)'}
+  };
 
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return ENT[c]; });
@@ -111,6 +146,44 @@
       b.innerHTML = icon(theme === 'night' ? 'sun' : 'moon');
       b.title = theme === 'night' ? 'Светлая тема' : 'Ночная тема';
     });
+  }
+
+  /* ---------- оформление (агент-Оформитель) ---------- */
+  var DESIGN_VARS = ['--bg', '--bg-2', '--surface', '--surface-2', '--ink', '--ink-2', '--muted', '--faint',
+    '--line', '--line-strong', '--accent', '--accent-2', '--danger', '--success', '--gold', '--on-accent',
+    '--map-bg', '--room', '--room-visited', '--room-current', '--corridor', '--dot', '--shadow',
+    '--story-font', '--scale', '--story-w'];
+
+  function applyTheme(t) {
+    if (!t) { return; }
+    var root = document.documentElement.style;
+    var pal = PALETTES[t.palette] || PALETTES.tavern;
+    var map = {
+      '--bg': pal.bg, '--bg-2': pal.bg2, '--surface': pal.surface, '--surface-2': pal.surface2,
+      '--ink': pal.ink, '--ink-2': pal.ink2, '--muted': pal.muted, '--faint': pal.faint,
+      '--line': pal.line, '--line-strong': pal.lineStrong, '--accent': pal.accent, '--accent-2': pal.accent2,
+      '--danger': pal.danger, '--success': pal.success, '--gold': pal.gold, '--on-accent': pal.onAccent,
+      '--map-bg': pal.mapBg, '--room': pal.room, '--room-visited': pal.roomVisited,
+      '--room-current': pal.roomCurrent, '--corridor': pal.corridor, '--dot': pal.dot, '--shadow': pal.shadow
+    };
+    for (var k in map) { root.setProperty(k, map[k]); }
+    if (/^#[0-9a-f]{6}$/i.test(t.accent || '')) { root.setProperty('--accent', t.accent); }
+    root.setProperty('--story-font', FONTS[t.font] || FONTS.serif);
+    root.setProperty('--scale', Math.min(1.3, Math.max(0.85, Number(t.font_scale) || 1)));
+    root.setProperty('--story-w', WIDTHS[t.story_width] || WIDTHS.normal);
+  }
+
+  function clearDesignTheme() {
+    var root = document.documentElement.style;
+    DESIGN_VARS.forEach(function (k) { root.removeProperty(k); });
+  }
+
+  function setLayout(l, customized) {
+    S.layout = l;
+    widgetCollapsed = {};
+    if (customized && l && l.theme) { applyTheme(l.theme); }
+    else { clearDesignTheme(); }
+    renderQuick();
   }
 
   /* ---------- статус ---------- */
@@ -279,6 +352,7 @@
   }
   function goStart() {
     S.campaign = null; S.turns = []; S.selectedTurn = null; S.lastError = null;
+    S.layout = null; widgetCollapsed = {}; clearDesignTheme();
     history.replaceState(null, '', location.pathname);
     showScreen('start');
     renderStart(); loadCampaigns(); refreshHealth();
@@ -294,6 +368,10 @@
       localStorage.setItem('dc.lastCampaign', id);
       history.replaceState(null, '', '#c=' + id);
       showScreen('game');
+      try {
+        var ui = await api('/api/campaigns/' + encodeURIComponent(id) + '/ui');
+        setLayout(ui.layout, ui.customized);
+      } catch (e) { setLayout(null, false); }
       renderGame();
       document.title = data.name + ' — Dungeon Council';
     } catch (e) { toast('Не удалось открыть кампанию: ' + e.message, 'bad'); goStart(); }
@@ -332,7 +410,7 @@
 
   function renderSheet() {
     if (!S.campaign) { return; }
-    var c = S.campaign.state.character;
+    var st = S.campaign.state, c = st.character;
     var pct = Math.max(0, Math.min(100, Math.round(100 * c.hp.current / c.hp.max)));
     var hpClass = pct < 34 ? ' low' : pct < 67 ? ' mid' : '';
     var abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'].map(function (k) {
@@ -357,27 +435,51 @@
       return '<div class="inv-row"><span>' + esc(k) + '</span><span>×' + c.inventory[k] + '</span></div>';
     }).join('');
     var cond = (c.conditions || []).map(function (k) { return '<span class="condition">' + esc(CONDITION_RU[k] || k) + '</span>'; }).join('');
-    var turn = S.campaign.state.turn;
+    var turn = st.turn;
+
+    var B = {
+      hero: '<div class="sheet-head"><span class="sheet-sigil">' + sigil(sigilForClass(c.class)) + '</span>' +
+        '<div><div class="sheet-name">' + esc(c.name) + '</div><div class="sheet-role">' + esc(classRu(c.class)) + ' · ' + c.level + ' уровень</div></div></div>' +
+        '<div class="mini-stats"><div class="mini-stat"><b>' + c.ac + '</b><small>КД</small></div>' +
+          '<div class="mini-stat"><b>' + (c.speed || 30) + '</b><small>скорость</small></div>' +
+          '<div class="mini-stat"><b>' + (c.xp || 0) + '</b><small>опыт</small></div></div>' +
+        (c.goal ? '<p class="sheet-goal">' + esc(c.goal) + '</p>' : ''),
+      hp: '<div class="hp-row"><span>Хиты</span><b>' + c.hp.current + ' / ' + c.hp.max + '</b></div>' +
+        '<div class="hp-track"><div class="hp-fill' + hpClass + '" style="width:' + pct + '%"></div></div>' +
+        (cond ? '<div class="conditions">' + cond + '</div>' : ''),
+      abilities: '<div class="abilities">' + abilities + '</div>',
+      turn: '<div class="feature-row"><span>Действие</span><span class="uses">' + turn.actions + '</span></div>' +
+        '<div class="feature-row"><span>Бонусное</span><span class="uses">' + turn.bonus + '</span></div>',
+      resources: (slots || features || passives)
+        ? slots + features + (passives ? '<div class="chips" style="margin-top:6px">' + passives + '</div>' : '')
+        : '<span class="empty-line">пусто</span>',
+      spells: spells || '<span class="empty-line">нет известных заклинаний</span>',
+      inventory: (weapons ? '<div class="chips" style="margin-bottom:9px">' + weapons + '</div>' : '') +
+        '<div class="inv-list">' + (inv || '<span class="empty-line">пусто</span>') + '</div>' +
+        '<div class="feature-row" style="margin-top:9px"><span>Кошелёк</span><span class="uses">' + esc(c.gold) + ' золотых</span></div>'
+    };
+
+    var order = ((S.layout && S.layout.left) || []).map(function (w) { return w.id; });
+    var meta = {};
+    ((S.layout && S.layout.left) || []).forEach(function (w) { meta[w.id] = w; });
+    var shown = [];
+    order.forEach(function (id) { if (B[id] && shown.indexOf(id) < 0) { shown.push(id); } });
+    Object.keys(B).forEach(function (id) { if (shown.indexOf(id) < 0) { shown.push(id); } });
+
     $('#sheet').innerHTML =
       '<button type="button" class="mobile-close button button-outline" data-close="sheet">Закрыть лист</button>' +
-      '<div class="sheet-head"><span class="sheet-sigil">' + sigil(sigilForClass(c.class)) + '</span>' +
-        '<div><div class="sheet-name">' + esc(c.name) + '</div><div class="sheet-role">' + esc(classRu(c.class)) + ' · ' + c.level + ' уровень</div></div></div>' +
-      '<div class="hp-row"><span>Хиты</span><b>' + c.hp.current + ' / ' + c.hp.max + '</b></div>' +
-      '<div class="hp-track"><div class="hp-fill' + hpClass + '" style="width:' + pct + '%"></div></div>' +
-      (cond ? '<div class="conditions">' + cond + '</div>' : '') +
-      '<div class="mini-stats"><div class="mini-stat"><b>' + c.ac + '</b><small>КД</small></div>' +
-        '<div class="mini-stat"><b>' + (c.speed || 30) + '</b><small>скорость</small></div>' +
-        '<div class="mini-stat"><b>' + (c.xp || 0) + '</b><small>опыт</small></div></div>' +
-      '<div class="sheet-section"><h4>Характеристики</h4><div class="abilities">' + abilities + '</div></div>' +
-      '<div class="sheet-section"><h4>Ход ' + turn.number + '</h4>' +
-        '<div class="feature-row"><span>Действие</span><span class="uses">' + turn.actions + '</span></div>' +
-        '<div class="feature-row"><span>Бонусное</span><span class="uses">' + turn.bonus + '</span></div></div>' +
-      ((features || slots || passives) ? '<div class="sheet-section"><h4>Ресурсы</h4>' + slots + features + (passives ? '<div class="chips" style="margin-top:6px">' + passives + '</div>' : '') + '</div>' : '') +
-      (spells ? '<div class="sheet-section"><h4>Заклинания</h4><div class="chips">' + spells + '</div></div>' : '') +
-      (weapons ? '<div class="sheet-section"><h4>Оружие</h4><div class="chips">' + weapons + '</div></div>' : '') +
-      '<div class="sheet-section"><h4>Инвентарь</h4><div class="inv-list">' + (inv || '<span class="empty-line">пусто</span>') + '</div></div>' +
-      '<div class="sheet-section"><h4>Кошелёк</h4><span class="chip chip-accent">' + c.gold + ' золотых</span></div>' +
-      '<p class="sheet-goal">' + esc(c.goal || '') + '</p>';
+      shown.map(function (id) {
+        var m = meta[id] || {size: 'normal', collapsed: false, title: null};
+        var collapsed = (id in widgetCollapsed) ? widgetCollapsed[id] : (m.collapsed === true);
+        return '<section class="w size-' + m.size + (collapsed ? ' collapsed' : '') + '" data-w="' + id + '">' +
+          '<h4 class="wt">' + esc(m.title || TITLES[id]) + '</h4><div class="wb">' + B[id] + '</div></section>';
+      }).join('');
+    $$('#sheet .wt').forEach(function (h) {
+      h.addEventListener('click', function () {
+        var w = h.parentElement, id = w.getAttribute('data-w');
+        widgetCollapsed[id] = w.classList.toggle('collapsed');
+      });
+    });
   }
 
   /* ---------- лента ---------- */
@@ -654,6 +756,13 @@
   function renderQuick() {
     var box = $('#quick');
     if (!box || !S.campaign) { return; }
+    var custom = (S.layout && S.layout.quick_actions) || [];
+    if (custom.length) {
+      box.innerHTML = custom.map(function (a) {
+        return '<button type="button" data-fill="' + esc(a) + '">' + esc(a) + '</button>';
+      }).join('');
+      return;
+    }
     var st = S.campaign.state, c = st.character;
     var enemies = (st.location.enemies || []).filter(function (e) { return e.hp > 0; });
     var actions = [];
@@ -718,6 +827,59 @@
     } catch (e) { toast('Не удалось сохранить: ' + e.message, 'bad'); }
   }
 
+  /* ---------- оформление ---------- */
+  function openDesign() {
+    if (!S.campaign) { toast('Сначала откройте кампанию.', 'bad'); return; }
+    $('#modal-title').textContent = 'Оформление интерфейса';
+    $('#modal-body').innerHTML =
+      '<p class="micro">Опишите словами, каким хотите видеть экран. Оформитель меняет только вид — правила и состояние игры ему недоступны.</p>' +
+      '<label class="field"><span>Описание</span>' +
+      '<textarea id="design-desc" rows="4" maxlength="1000" placeholder="Например: светлая тема как пергамент, хиты крупно, заклинания наверх, кнопки «осмотреться» и «атаковать гоблина»"></textarea></label>' +
+      '<div class="modal-actions">' +
+        '<button type="button" class="button button-primary" id="design-go">Собрать</button>' +
+        '<button type="button" class="button button-outline" id="design-reset">Сбросить</button></div>' +
+      '<div class="design-status" id="design-status">Оформитель собирает только раскладку из готовых виджетов.</div>';
+    $('#modal').hidden = false;
+    $('#design-go').addEventListener('click', function () { designUI('POST'); });
+    $('#design-reset').addEventListener('click', function () { designUI('DELETE'); });
+    $('#design-desc').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { designUI('POST'); }
+    });
+    $('#design-desc').focus();
+  }
+
+  async function designUI(method) {
+    if (!S.campaign) { return; }
+    var status = $('#design-status'), go = $('#design-go'), reset = $('#design-reset');
+    var desc = $('#design-desc').value.trim();
+    if (method === 'POST' && !desc) {
+      status.className = 'design-status bad'; status.textContent = 'Опишите, что поменять.';
+      return;
+    }
+    if (go) { go.disabled = true; }
+    if (reset) { reset.disabled = true; }
+    status.className = 'design-status';
+    status.textContent = method === 'POST' ? 'Оформитель собирает экран…' : 'Сбрасываю…';
+    try {
+      var body = method === 'POST' ? JSON.stringify({description: desc}) : undefined;
+      var r = await api('/api/campaigns/' + encodeURIComponent(S.campaign.id) + '/ui', {method: method, body: body});
+      if (r.ok === false) {
+        status.className = 'design-status bad';
+        status.textContent = r.error || 'Не удалось изменить оформление.';
+      } else {
+        setLayout(r.layout, r.customized);
+        renderSheet();
+        status.textContent = (r.layout && r.layout.notes) || (method === 'DELETE' ? 'Оформление сброшено.' : 'Готово.');
+      }
+    } catch (e) {
+      status.className = 'design-status bad';
+      status.textContent = e.message;
+    } finally {
+      if (go) { go.disabled = false; }
+      if (reset) { reset.disabled = false; }
+    }
+  }
+
   /* ---------- удаление ---------- */
   async function deleteCampaign() {
     if (!S.campaign) { return; }
@@ -763,6 +925,7 @@
         if (details) { details.open = false; }
         if (act === 'map') { openMap(); } else if (act === 'help') { openHelp(); }
         else if (act === 'profile') { openProfile(); }
+        else if (act === 'design') { openDesign(); }
         else if (act === 'new') { goStart(); } else if (act === 'delete') { deleteCampaign(); }
         return;
       }
