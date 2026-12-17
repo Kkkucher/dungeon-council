@@ -35,6 +35,9 @@ class CloudChat:
         self.model = model or _env("KOSTYL_MODEL") or "deepseek-flash"
         self.timeout = float(_env("KOSTYL_TIMEOUT", "120"))
         self.max_tokens = int(_env("KOSTYL_MAX_TOKENS", "1024") or "0")
+        # Запасные модели того же ключа: при 429 (лимит в минуту) запрос сразу уходит следующей.
+        self.fallback_models = [m.strip() for m in _env("KOSTYL_FALLBACK_MODELS").split(",") if m.strip()]
+        self._cooldown: dict[str, float] = {}
         self.client = httpx.AsyncClient(timeout=self.timeout)
 
     async def aclose(self) -> None:
@@ -73,8 +76,10 @@ class CloudChat:
                         args = json.dumps(args or {}, ensure_ascii=False)
                     cid = tc.get("id") or f"call_{idx}"
                     idx += 1
-                    calls.append({"id": cid, "type": "function",
-                                  "function": {"name": fn.get("name", ""), "arguments": args}})
+                    call = {"id": cid, "type": "function", "function": {"name": fn.get("name", ""), "arguments": args}}
+                    if tc.get("extra_content"):
+                        call["extra_content"] = tc["extra_content"]
+                    calls.append(call)
                     pending.append((fn.get("name", ""), cid))
                 assistant = {"role": "assistant", "content": m.get("content") or None, "tool_calls": calls}
                 if "reasoning_content" in m:
@@ -117,7 +122,12 @@ class CloudChat:
         if fmt == "json":
             body["response_format"] = {"type": "json_object"}
         last: Exception | None = None
-        for attempt in range(retries + 1):
+        now = time.monotonic()
+        chain = [m for m in [self.model, *self.fallback_models] if self._cooldown.get(m, 0) <= now]
+        chain = chain or [self.model]
+        attempt = 0
+        while attempt <= retries:
+            body["model"] = chain[0]
             t0 = time.perf_counter()
             try:
                 r = await self.client.post(f"{self.base_url}/chat/completions", json=body,
@@ -126,10 +136,18 @@ class CloudChat:
                 if r.status_code == 400 and "response_format" in body and "response_format" in r.text:
                     body.pop("response_format", None)
                     continue
+                if r.status_code == 429 and len(chain) > 1:
+                    self._cooldown[chain[0]] = time.monotonic() + 60
+                    log.warning("cloud_rate_limited model=%s -> %s", chain[0], chain[1])
+                    chain.pop(0)
+                    continue
                 if r.status_code >= 400:
                     try:
-                        err = (r.json() or {}).get("error") or {}
-                        detail = err.get("message") or r.text
+                        payload = r.json()
+                        if isinstance(payload, list):  # Gemini: [{"error": {...}}]
+                            payload = payload[0] if payload else {}
+                        err = (payload or {}).get("error") or {} if isinstance(payload, dict) else {}
+                        detail = (err.get("message") if isinstance(err, dict) else None) or r.text
                     except ValueError:
                         detail = r.text
                     raise LLMError(f"облако {r.status_code}: {str(detail)[:500]}")
@@ -149,10 +167,14 @@ class CloudChat:
                                 args = json.loads(args)
                             except json.JSONDecodeError:
                                 args = {}
-                        msg["tool_calls"].append({"function": {"name": fn.get("name", ""),
-                                                               "arguments": args or {}}})
+                        call: dict[str, Any] = {"function": {"name": fn.get("name", ""), "arguments": args or {}}}
+                        if tc.get("id"):
+                            call["id"] = tc["id"]
+                        if tc.get("extra_content"):
+                            call["extra_content"] = tc["extra_content"]  # Gemini 3: thought_signature
+                        msg["tool_calls"].append(call)
                 usage = data.get("usage") or {}
-                msg["_meta"] = {"model": self.model, "latency_s": round(time.perf_counter() - t0, 2),
+                msg["_meta"] = {"model": body["model"], "latency_s": round(time.perf_counter() - t0, 2),
                                 "prompt_tokens": usage.get("prompt_tokens"),
                                 "completion_tokens": usage.get("completion_tokens")}
                 log.info("cloud_call %s", json.dumps(msg["_meta"]))
@@ -160,7 +182,8 @@ class CloudChat:
             except (httpx.HTTPError, ValueError, LLMError) as e:
                 last = e
                 log.warning("cloud_call_failed attempt=%d err=%s", attempt, e)
-                if attempt < retries:
+                attempt += 1
+                if attempt <= retries:
                     import asyncio
 
                     await asyncio.sleep(1.5 * (attempt + 1))
