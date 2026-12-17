@@ -47,6 +47,9 @@ class Settings:
     db_path: Path = ROOT / os.getenv("DC_DB_PATH", "var/dc.sqlite3")
     seed: str = os.getenv("DC_SEED", "")
     max_tool_rounds: int = int(os.getenv("DC_MAX_TOOL_ROUNDS", "6"))
+    tool_timeout: float = float(os.getenv("DC_TOOL_TIMEOUT", "20"))
+    fault_tools: str = os.getenv("DC_FAULT_TOOLS", "")
+    debug_faults: bool = os.getenv("DC_DEBUG_FAULTS", "").lower() in ("1", "true", "yes")
     llm_timeout: float = float(os.getenv("DC_LLM_TIMEOUT", "300"))
     # Швы интеграции с командой: module:Class или путь к .py:Class.
     gm_impl: str = os.getenv("DC_GM_IMPL", ".kostyl/egor_agent.py:GameMaster")

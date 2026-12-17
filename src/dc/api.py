@@ -446,6 +446,23 @@ def get_profile() -> dict:
     return profile_mod.load_profile()
 
 
+class FaultsIn(BaseModel):
+    tools: list[str] = Field(default_factory=list, max_length=20)
+
+
+@app.post("/api/debug/faults")
+def set_faults(body: FaultsIn) -> dict:
+    """Демо обработки ошибок: выбранные инструменты MCP начинают отказывать. Только при DC_DEBUG_FAULTS=1."""
+    from . import tools_client
+
+    if not settings.debug_faults:
+        raise HTTPException(403, "имитация отказов выключена (DC_DEBUG_FAULTS)")
+    tools_client.FAULTS.clear()
+    tools_client.FAULTS.update(t for t in body.tools if t in app.state.tools_ctx.tools)
+    log.warning("fault_injection tools=%s", sorted(tools_client.FAULTS))
+    return {"faults": sorted(tools_client.FAULTS)}
+
+
 class NoteIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=400)
 
