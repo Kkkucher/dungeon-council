@@ -42,3 +42,15 @@ def test_every_scenario_has_map_rectangles():
             assert lid in sc.locations
             assert {"x", "y", "w", "h"} <= set(rect), (sc.id, lid)
             assert rect["w"] > 0 and rect["h"] > 0, (sc.id, lid)
+
+
+def test_rag_corpus_is_multisource():
+    from dc import rules
+
+    assert rules.doc_count() >= 10  # минимум 10 документов
+    goblin = rules.doc_index().search("гоблин", k=3)
+    assert any(d.source == "bestiary" for d in goblin)
+    fireball = rules.doc_index().search("огненный шар", k=3)
+    assert any(d.source == "spells" for d in fireball)
+    stash = rules.doc_index().search("тайник контрабандистов", k=3)
+    assert any(d.source == "locations" for d in stash)

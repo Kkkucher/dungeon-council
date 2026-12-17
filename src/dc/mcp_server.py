@@ -49,8 +49,9 @@ def get_state(campaign_id: str) -> dict:
 
 @mcp.tool()
 def lookup_rules(campaign_id: str, query: str, k: int = 4) -> list[dict]:
-    """Поиск по справочнику правил. Возвращает блоки с id для цитирования."""
-    return [{"id": r.id, "title": r.title, "text": r.text} for r in rules.index().search(query, k)]
+    """Поиск по справочнику (правила, бестиарий, заклинания, предметы, локации)."""
+    return [{"source": d.source, "id": d.id, "title": d.title, "text": d.text}
+            for d in rules.doc_index().search(query, k)]
 
 
 @mcp.tool()

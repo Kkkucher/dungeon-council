@@ -101,13 +101,16 @@ class Orchestrator:
 
     def _retrieve(self, action: str, state: dict) -> list[dict]:
         q = action + " " + " ".join(state["character"]["weapons"]) + " " + state["character"]["class"]
-        found = rules.index().search(q, k=4)
+        found = rules.doc_index().search(q, k=4)
         base = [rules.get("gm.authority"), rules.get("combat.turn")]
         seen, out = set(), []
-        for r in [*found, *base]:
-            if r and r.id not in seen:
-                seen.add(r.id)
-                out.append({"id": r.id, "title": r.title, "text": r.text})
+        for d in [*found, *base]:
+            if not d:
+                continue
+            if d.id in seen:
+                continue
+            seen.add(d.id)
+            out.append({"source": getattr(d, "source", "rules"), "id": d.id, "title": d.title, "text": d.text})
         return out
 
     async def _tool_loop(self, cid: str, model: str, messages: list[dict], allowed: set[str],

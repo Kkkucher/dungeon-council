@@ -34,6 +34,8 @@ ARBITER_SYSTEM = f"""\
 
 Порядок работы:
 1. Определи, какие механики затрагивает заявка. Сверься с блоком <rules> (при нехватке — lookup_rules).
+   Если нужного правила/монстра/заклинания/предмета/локации нет в справочнике — честно скажи
+   «этого нет в справочнике», не выдумывай.
 2. Если заявка допустима — вызови нужные инструменты: attack, cast_spell, ability_check, use_item,
    use_feature (second_wind, action_surge, cunning_action, channel_divinity), loot, drop_item, move, rest.
    Цели — по id из <state>. Лечение себя — cast_spell («лечение ран»/«исцеляющее слово»);
@@ -65,7 +67,7 @@ NARRATOR_SYSTEM = f"""\
 - Используй ТОЛЬКО факты из <verdict> и <state>: не придумывай броски, урон, хиты, предметы и исходы.
   Можно добавлять атмосферу, звуки, реплики NPC — но не механические последствия.
 - NPC бери из <state> (блок location.npcs): не выдумывай новых персонажей и не называй локации/выходы,
-  которых нет в <state>.
+  которых нет в <state>. Если факта нет в <state>/<rules> — скажи, что мастеру это неизвестно, а не додумывай.
 - Если verdict = denied или partial — покажи в мире, почему не вышло, и в одной короткой фразе назови правило.
 - Помни события из <memory>, сохраняй тон и имена.
 - В конце одной фразой намекни на активную цель из <objectives>, если она есть, и закончи ситуацией,
@@ -86,7 +88,11 @@ SINGLE_AGENT_SYSTEM = f"""\
 def context_block(state: dict, rules: list[dict], memory: list[str]) -> str:
     import json
 
-    rules_txt = "\n\n".join(f"[{r['id']}] {r['title']}\n{r['text']}" for r in rules) or "—"
+    def label(r: dict) -> str:
+        src = r.get("source", "rules")
+        return f"[{r['id']}]" if src == "rules" else f"[{src}: {r['id']}]"
+
+    rules_txt = "\n\n".join(f"{label(r)} {r['title']}\n{r['text']}" for r in rules) or "—"
     mem_txt = "\n".join(f"- {m}" for m in memory) or "— (начало кампании)"
     return (
         f"<state>\n{json.dumps(state, ensure_ascii=False)}\n</state>\n\n"
