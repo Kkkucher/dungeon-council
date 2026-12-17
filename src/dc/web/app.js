@@ -880,6 +880,102 @@
     }
   }
 
+  /* ---------- создание героя ---------- */
+  var POINT_COST = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9};
+  var POINT_BUDGET = 27;
+  var CLASS_META = {
+    fighter: {ac: 16, dex: false, die: 10, avg: 6},
+    wizard: {ac: 10, dex: true, die: 6, avg: 4},
+    rogue: {ac: 11, dex: true, die: 8, avg: 5},
+    cleric: {ac: 16, dex: false, die: 8, avg: 5}
+  };
+
+  function heroAbilities() {
+    var out = {};
+    Object.keys(ABILITY_RU).forEach(function (a) {
+      var el = $('#hero-form').querySelector('.pb-val[data-ab="' + a + '"]');
+      out[a] = parseInt(el.textContent, 10);
+    });
+    return out;
+  }
+
+  function refreshHeroPreview() {
+    var ab = heroAbilities();
+    var used = 0;
+    Object.keys(ABILITY_RU).forEach(function (a) { used += POINT_COST[ab[a]] || 0; });
+    $('#points-left').textContent = POINT_BUDGET - used;
+    var cls = $('#hero-class').value, level = parseInt($('#hero-level').value || '1', 10);
+    var meta = CLASS_META[cls];
+    var conMod = Math.floor((ab.con - 10) / 2), dexMod = Math.floor((ab.dex - 10) / 2);
+    $('#preview-ac').textContent = meta.ac + (meta.dex ? dexMod : 0);
+    $('#preview-hp').textContent = Math.max(1, meta.die + (level - 1) * meta.avg + level * conMod);
+  }
+
+  function openHeroForm() {
+    $('#modal-title').textContent = 'Создать героя';
+    var rows = Object.keys(ABILITY_RU).map(function (a) {
+      return '<div class="pb-row"><span class="pb-label">' + ABILITY_RU[a] + '</span>' +
+        '<button type="button" class="pb-btn" data-ab="' + a + '" data-d="-1" aria-label="Убавить">−</button>' +
+        '<b class="pb-val" data-ab="' + a + '">8</b>' +
+        '<button type="button" class="pb-btn" data-ab="' + a + '" data-d="1" aria-label="Прибавить">+</button></div>';
+    }).join('');
+    $('#modal-body').innerHTML =
+      '<form id="hero-form" autocomplete="off">' +
+      '<label class="field"><span>Имя</span><input name="name" maxlength="40" required placeholder="Как зовут героя"></label>' +
+      '<div class="row2"><label class="field"><span>Класс</span><select name="class" id="hero-class">' +
+      '<option value="fighter">Воин</option><option value="wizard" selected>Волшебник</option>' +
+      '<option value="rogue">Плут</option><option value="cleric">Жрец</option></select></label>' +
+      '<label class="field"><span>Уровень</span><input name="level" id="hero-level" type="number" min="1" max="5" value="1"></label></div>' +
+      '<fieldset class="abilities-set"><legend>Характеристики — покупка очков</legend>' +
+      '<div class="pointbuy">' + rows + '</div>' +
+      '<div class="point-left">Осталось очков: <b id="points-left">27</b></div></fieldset>' +
+      '<div class="preview">КД: <b id="preview-ac">12</b> · Хиты: <b id="preview-hp">7</b></div>' +
+      '<div class="modal-actions"><button type="button" class="button button-outline" id="hero-cancel">Отмена</button>' +
+      '<button type="submit" class="button button-primary">Создать</button></div>' +
+      '</form>';
+    $('#hero-form').addEventListener('submit', submitHeroForm);
+    $('#hero-cancel').addEventListener('click', closeModal);
+    $('#hero-form').addEventListener('click', function (e) {
+      var b = e.target.closest('.pb-btn');
+      if (!b) { return; }
+      var a = b.getAttribute('data-ab'), d = parseInt(b.getAttribute('data-d'), 10);
+      var el = $('#hero-form').querySelector('.pb-val[data-ab="' + a + '"]');
+      var v = parseInt(el.textContent, 10) + d;
+      if (v < 8 || v > 15) { return; }
+      el.textContent = v;
+      refreshHeroPreview();
+    });
+    $('#hero-class').addEventListener('change', refreshHeroPreview);
+    $('#hero-level').addEventListener('input', refreshHeroPreview);
+    $('#modal').hidden = false;
+    refreshHeroPreview();
+    $('#hero-form').querySelector('input[name=name]').focus();
+  }
+
+  async function submitHeroForm(e) {
+    e.preventDefault();
+    var fd = new FormData(e.target);
+    var payload = {
+      name: fd.get('name'), class: fd.get('class'),
+      level: parseInt(fd.get('level') || '1', 10),
+      abilities: heroAbilities()
+    };
+    var btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = 'Сохраняю…';
+    try {
+      var created = await api('/api/characters', {method: 'POST', body: JSON.stringify(payload)});
+      S.catalog = await api('/api/catalog');
+      S.hero = created.id;
+      localStorage.setItem('dc.hero', created.id);
+      closeModal();
+      renderStart();
+      toast('Герой «' + created.name + '» создан.');
+    } catch (err) {
+      toast('Не удалось создать: ' + err.message, 'bad');
+      btn.disabled = false; btn.textContent = 'Создать';
+    }
+  }
+
   /* ---------- удаление ---------- */
   async function deleteCampaign() {
     if (!S.campaign) { return; }
@@ -896,6 +992,7 @@
     $('#home-btn').addEventListener('click', goStart);
     $('#help-start').addEventListener('click', openHelp);
     $('#profile-start').addEventListener('click', openProfile);
+    $('#new-hero-btn').addEventListener('click', openHeroForm);
     $('#modal-close').addEventListener('click', closeModal);
     $('#modal').addEventListener('click', function (e) { if (e.target === $('#modal')) { closeModal(); } });
     $('#send').addEventListener('click', function () { sendTurn(null); });

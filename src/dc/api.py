@@ -117,6 +117,13 @@ class UIRequest(BaseModel):
     description: str = Field(..., min_length=1, max_length=MAX_DESCRIPTION_LEN)
 
 
+class NewHero(BaseModel):
+    name: str = Field(..., min_length=1, max_length=40)
+    hero_class: Literal["fighter", "wizard", "rogue", "cleric"] = Field(..., alias="class")
+    level: int = Field(1, ge=1, le=5)
+    abilities: dict[str, int]  # point-buy 8–15, сумма очков ≤ 27
+
+
 # ---------- служебное ----------
 @app.get("/")
 def index() -> FileResponse:
@@ -147,6 +154,16 @@ def catalog() -> dict[str, Any]:
     gen = app.state.worldgen
     data["worldgen"] = (gen.describe() if gen else {"available": False, "kind": "static"})
     return data
+
+
+@app.post("/api/characters")
+def create_character(body: NewHero) -> dict:
+    try:
+        hero = content.build_hero(body.name, body.hero_class, body.level, body.abilities)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    hero_id = content.save_custom_hero(hero)
+    return {"id": hero_id, "name": body.name, "card": content.hero_card(hero_id)}
 
 
 @app.get("/api/rules")

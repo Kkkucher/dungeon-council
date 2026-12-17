@@ -606,3 +606,23 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; box-sh
 .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
 .design-status { margin-top: 10px; font-size: 12px; color: var(--muted); min-height: 17px; }
 .design-status.bad { color: var(--danger); }
+
+/* --- создание героя --- */
+.new-hero-btn { width: 100%; margin-top: 10px; }
+#hero-form { display: flex; flex-direction: column; gap: 10px; }
+#hero-form .field { margin-bottom: 0; }
+#hero-form .field select { width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); }
+#hero-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.abilities-set { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 0; }
+.abilities-set legend { font-size: 12px; color: var(--muted); padding: 0 6px; }
+.pointbuy { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; }
+.pb-row { display: flex; align-items: center; gap: 8px; }
+.pb-label { width: 34px; font-size: 12px; color: var(--muted); }
+.pb-btn { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--paper); color: var(--ink); cursor: pointer; font-size: 15px; line-height: 1; }
+.pb-val { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.point-left { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.point-left b { color: var(--ink); }
+.preview { margin-top: 10px; font-size: 14px; }
+.preview b { color: var(--accent); }

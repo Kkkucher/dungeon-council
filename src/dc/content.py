@@ -7,15 +7,32 @@
 from __future__ import annotations
 
 import json
+import re
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .config import DATA
+from .config import DATA, VAR
 from .models import Enemy, Hero, Item, Scenario, SpellInfo
 
 CR_XP = {"0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800}
+
+# Кастомные герои, созданные игроком, живут в gitignored var/characters (не в data/).
+CUSTOM_HEROES_DIR = VAR / "characters"
+# Класс → готовый герой-шаблон, от которого наследуются оружие/умения/заклинания/инвентарь.
+TEMPLATE_BY_CLASS = {"fighter": "bram", "wizard": "lira", "rogue": "ten", "cleric": "agnes"}
+
+# Покупка характеристик (point-buy SRD 5.1): 27 очков, диапазон 8–15.
+POINT_BUY_COST = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
+POINT_BUY_BUDGET = 27
+POINT_BUY_MIN, POINT_BUY_MAX = 8, 15
+
+# Класс → базовый КД, зависит ли от ЛВК, кость хитов и среднее (округл. вверх).
+CLASS_AC_BASE = {"fighter": 16, "wizard": 10, "rogue": 11, "cleric": 16}
+CLASS_AC_DEX = {"fighter": False, "wizard": True, "rogue": True, "cleric": False}
+CLASS_HIT_DIE = {"fighter": 10, "wizard": 6, "rogue": 8, "cleric": 8}
+CLASS_HIT_AVG = {"fighter": 6, "wizard": 4, "rogue": 5, "cleric": 5}
 
 # Пороги встреч SRD 5.1 (DMG): уровень -> (easy, medium, hard, deadly) на одного персонажа.
 XP_THRESHOLDS: dict[int, tuple[int, int, int, int]] = {
@@ -34,9 +51,13 @@ def _read_json(path: Path) -> Any:
 @lru_cache(maxsize=1)
 def heroes() -> dict[str, Hero]:
     out: dict[str, Hero] = {}
-    for path in sorted((DATA / "characters").glob("*.json")):
-        hero = Hero.model_validate(_read_json(path))
-        out[hero.id] = hero
+    dirs = [DATA / "characters"]
+    if CUSTOM_HEROES_DIR.is_dir():
+        dirs.append(CUSTOM_HEROES_DIR)
+    for d in dirs:
+        for path in sorted(d.glob("*.json")):
+            hero = Hero.model_validate(_read_json(path))
+            out[hero.id] = hero
     return out
 
 
@@ -122,6 +143,85 @@ def hero_by_file(filename: str) -> dict[str, Any]:
         if path.stem == stem:
             return Hero.model_validate(_read_json(path)).model_dump(by_alias=True)
     raise KeyError(f"герой {filename!r} не найден")
+
+
+# ---------- создание собственного героя ----------
+def _unique_hero_id(name: str) -> str:
+    base = re.sub(r"[^a-z0-9а-яё]+", "_", name.strip().lower()).strip("_") or "hero"
+    existing = set(heroes())
+    cid, i = base, 2
+    while cid in existing:
+        cid = f"{base}_{i}"
+        i += 1
+    return cid
+
+
+def _ability_mod(score: int) -> int:
+    return (score - 10) // 2
+
+
+def point_buy_cost(abilities: dict[str, int]) -> int:
+    return sum(POINT_BUY_COST.get(a, 0) for a in abilities.values())
+
+
+def validate_point_buy(abilities: dict[str, int]) -> list[str]:
+    """Ошибки покупки характеристик (пустой список = валидно)."""
+    problems = []
+    for a in ("str", "dex", "con", "int", "wis", "cha"):
+        if a not in abilities:
+            problems.append(f"нет характеристики {a}")
+    if problems:
+        return problems
+    for a, score in abilities.items():
+        if score < POINT_BUY_MIN or score > POINT_BUY_MAX:
+            problems.append(f"{a}={score} вне диапазона покупки {POINT_BUY_MIN}–{POINT_BUY_MAX}")
+    if problems:
+        return problems
+    total = point_buy_cost(abilities)
+    if total > POINT_BUY_BUDGET:
+        problems.append(f"перерасход очков: {total} > {POINT_BUY_BUDGET}")
+    return problems
+
+
+def build_hero(name: str, class_: str, level: int, abilities: dict[str, int]) -> dict[str, Any]:
+    """Собрать кастомного героя: характеристики по point-buy, КД и хиты считаются.
+
+    Оружие, умения, заклинания и инвентарь наследуются от готового героя класса,
+    поэтому результат гарантированно валиден (Hero.model_validate).
+    """
+    if class_ not in TEMPLATE_BY_CLASS:
+        raise ValueError(f"неизвестный класс {class_!r}")
+    problems = validate_point_buy(abilities)
+    if problems:
+        raise ValueError("; ".join(problems))
+    data = hero(TEMPLATE_BY_CLASS[class_])  # deepcopy dict
+    con_mod = _ability_mod(abilities["con"])
+    dex_mod = _ability_mod(abilities["dex"])
+    ac = CLASS_AC_BASE[class_] + (dex_mod if CLASS_AC_DEX[class_] else 0)
+    hp_max = CLASS_HIT_DIE[class_] + (level - 1) * CLASS_HIT_AVG[class_] + level * con_mod
+    data["id"] = _unique_hero_id(name)
+    data["name"] = name
+    data["class"] = class_
+    data["level"] = level
+    data["abilities"] = dict(abilities)
+    data["ac"] = ac
+    data["hp"] = {"current": max(1, hp_max), "max": max(1, hp_max)}
+    data["gold"] = 10
+    data["xp"] = 0
+    data["background"] = f"{name} — {class_} {level} уровня."
+    data["goal"] = ""
+    data["difficulties"] = []  # заметки шаблона сбрасываем, чтобы не врали про «мало хитов»
+    Hero.model_validate(data)  # ранняя проверка перед сохранением
+    return data
+
+
+def save_custom_hero(hero_dict: dict[str, Any]) -> str:
+    """Сохранить кастомного героя в var/characters/<id>.json и перечитать реестр."""
+    CUSTOM_HEROES_DIR.mkdir(parents=True, exist_ok=True)
+    path = CUSTOM_HEROES_DIR / f"{hero_dict['id']}.json"
+    path.write_text(json.dumps(hero_dict, ensure_ascii=False, indent=2), encoding="utf-8")
+    reload()
+    return hero_dict["id"]
 
 
 # ---------- каталог для UI ----------
