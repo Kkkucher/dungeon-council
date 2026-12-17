@@ -1,445 +1,213 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="paper">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dungeon Council — мастер ролевых игр</title>
-<style>
-  :root {
-    --bg: #14110f; --panel: #1d1916; --panel-2: #26211d; --line: #3a322b;
-    --text: #ece3d6; --muted: #a39584; --accent: #d9a441; --ok: #7fb069; --bad: #d1603d; --warn: #d9a441;
-    --serif: "Iowan Old Style", "Palatino", Georgia, serif;
-    --sans: -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif;
-    --mono: "SF Mono", ui-monospace, Menlo, monospace;
-    --on-accent: #1a1408; --story-font: var(--serif); --scale: 1; --story-w: 720px;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: calc(14px * var(--scale))/1.5 var(--sans); height: 100vh; }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
-  header h1 { font: 600 18px var(--serif); margin: 0; letter-spacing: .3px; }
-  header h1 span { color: var(--accent); }
-  header .sp { flex: 1; }
-  select, button, textarea { font: inherit; color: var(--text); background: var(--panel-2);
-    border: 1px solid var(--line); border-radius: 8px; }
-  select, button { padding: 6px 10px; }
-  button { cursor: pointer; }
-  button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
-  button:disabled { opacity: .5; cursor: wait; }
-  .health { font-size: 12px; color: var(--muted); }
-  .health b { color: var(--ok); } .health b.bad { color: var(--bad); }
-  main { display: grid; grid-template-columns: var(--cols, 280px 1fr 340px); height: calc(100vh - 57px); }
-  aside, section { overflow-y: auto; padding: 16px; }
-  aside.left { border-right: 1px solid var(--line); }
-  aside.right { border-left: 1px solid var(--line); background: var(--panel); }
-  h2 { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 18px 0 8px; }
-  h2:first-child { margin-top: 0; }
-  .name { font: 600 17px var(--story-font); }
-  .sub { color: var(--muted); font-size: 12px; }
-  .bar { height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; margin: 6px 0 2px; }
-  .bar i { display: block; height: 100%; background: var(--ok); transition: width .4s; }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px; text-align: center; }
-  .stat b { display: block; font-size: 16px; } .stat small { color: var(--muted); font-size: 11px; }
-  ul.inv { list-style: none; padding: 0; margin: 0; } ul.inv li { display: flex; justify-content: space-between;
-    padding: 3px 0; border-bottom: 1px dashed var(--line); }
-  .chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--panel-2);
-    border: 1px solid var(--line); font-size: 12px; margin: 2px 4px 2px 0; }
-  .enemy { display: flex; justify-content: space-between; padding: 4px 0; }
-  .enemy.dead { color: var(--muted); text-decoration: line-through; }
-  pre.map { font: 11px/1.25 var(--mono); color: var(--muted); background: var(--panel); padding: 8px;
-    border-radius: 8px; border: 1px solid var(--line); overflow-x: auto; }
-  section.story { display: flex; flex-direction: column; padding: 0; }
-  #log { flex: 1; overflow-y: auto; padding: 20px 28px; }
-  .msg { max-width: var(--story-w); margin: 0 auto 18px; }
-  .msg.player { color: var(--accent); font-style: italic; }
-  .msg.player::before { content: "› "; }
-  .msg.gm { font: calc(16px * var(--scale))/1.65 var(--story-font); white-space: pre-wrap; cursor: pointer; }
-  .msg.gm:hover { color: var(--accent); }
-  .msg .meta { font: 11px var(--sans); color: var(--muted); margin-top: 4px; }
-  .composer { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); }
-  .composer textarea { flex: 1; resize: none; padding: 10px; height: 64px; }
-  .verdict { font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
-  .verdict.allowed { color: var(--ok); } .verdict.denied, .verdict.error { color: var(--bad); }
-  .verdict.partial { color: var(--warn); }
-  .rule { background: var(--panel-2); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 10px; margin: 6px 0; }
-  .rule b { font-size: 12px; } .rule code { color: var(--accent); font: 11px var(--mono); }
-  .rule p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
-  .tool { font: 12px var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
-    padding: 6px 8px; margin: 6px 0; }
-  .tool .n { color: var(--accent); } .tool.fail { border-color: var(--bad); }
-  .empty { color: var(--muted); font-style: italic; }
-  .welcome { max-width: 560px; margin: 12vh auto; text-align: center; }
-  .w { margin-bottom: 14px; }
-  .w > h2.wt { cursor: pointer; user-select: none; margin: 0 0 8px; }
-  .w > h2.wt::before { content: "▾ "; } .w.collapsed > h2.wt::before { content: "▸ "; }
-  .w.collapsed > .wb { display: none; }
-  .w.size-compact { font-size: .9em; } .w.size-compact .stat b { font-size: 13px; }
-  .w.size-large { font-size: 1.15em; } .w.size-large .bar { height: 16px; } .w.size-large .stat b { font-size: 20px; }
-  .w.size-large .name { font-size: 22px; }
-  .qa { display: flex; flex-wrap: wrap; gap: 6px; } .qa button { font-size: 12px; }
-  .uidlg { position: fixed; top: 60px; right: 20px; width: min(420px, calc(100vw - 40px)); z-index: 10;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
-    box-shadow: 0 12px 40px rgba(0,0,0,.4); }
-  .uidlg textarea { width: 100%; height: 96px; padding: 8px; resize: vertical; }
-  .uidlg .row { display: flex; gap: 8px; margin-top: 8px; } .uidlg .row .sp { flex: 1; }
-  .uidlg .status { margin-top: 8px; font-size: 12px; color: var(--muted); }
-  .uidlg .status.bad { color: var(--bad); }
-  [hidden] { display: none !important; }
-  .scene { height: 48vh; min-height: 260px; display: flex; flex-direction: column; border-bottom: 1px solid var(--line);
-    background: var(--panel); }
-  .scene-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
-  .scene-bar b { font: 600 15px var(--story-font); white-space: nowrap; }
-  .scene-bar .cap { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .scene-bar .sp { flex: 1; }
-  .scene-bar input { font: inherit; font-size: 12px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
-    border-radius: 8px; padding: 5px 8px; width: min(260px, 30vw); }
-  .scene-view { position: relative; flex: 1; display: grid; place-items: center; overflow: hidden; }
-  .scene-view canvas { image-rendering: pixelated; image-rendering: crisp-edges; cursor: crosshair; }
-  .scene-tip { position: absolute; pointer-events: none; background: var(--bg); color: var(--text); border: 1px solid var(--line);
-    border-radius: 6px; padding: 3px 8px; font-size: 12px; white-space: nowrap; z-index: 2; }
-  .scene-wait { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--panel) 80%, transparent);
-    color: var(--muted); font: italic 14px var(--story-font); }
-  .welcome h2 { font: 600 26px var(--story-font); text-transform: none; letter-spacing: 0; color: var(--text); }
-</style>
+<title>Dungeon Council — настольная история</title>
+<meta name="description" content="Dungeon Council — текстовые ролевые игры по SRD 5.1: Арбитр, движок и Рассказчик за одним столом.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='27' fill='%23f4efe5' stroke='%2320241f' stroke-width='2'/%3E%3Cpath d='M32 9l5 18 18 5-18 5-5 18-5-18-18-5 18-5z' fill='%23b94f37'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<header>
-  <h1>Dungeon <span>Council</span></h1>
-  <select id="campaign"></select>
-  <select id="hero"><option value="bram">Брам — воин 3 ур.</option><option value="lira">Лира — волшебница 1 ур.</option></select>
-  <button id="new">Новая кампания</button>
-  <button id="uibtn" title="Опишите словами, каким хотите видеть экран">Оформление</button>
-  <div class="sp"></div>
-  <label class="sub">Режим
-    <select id="mode"><option value="multi">Мультиагент (Арбитр + Рассказчик)</option>
-      <option value="single">Один агент (бейзлайн)</option></select></label>
-  <span class="health" id="health">…</span>
-</header>
-<main>
-  <aside class="left" id="left"><p class="empty">Создайте кампанию.</p></aside>
-  <section class="story">
-    <div class="scene" id="scenebox">
-      <div class="scene-bar"><b id="scene-title">Сцена</b><span class="cap" id="scene-caption"></span><span class="sp"></span>
-        <input id="scene-wish" maxlength="500" placeholder="Пожелания к комнате (необязательно)">
-        <button id="scene-draw" title="Художник заново нарисует комнату">Перерисовать</button></div>
-      <div class="scene-view" id="scene-view"><canvas id="scene"></canvas>
-        <div class="scene-tip" id="scene-tip" hidden></div>
-        <div class="scene-wait" id="scene-wait" hidden>Художник рисует комнату…</div></div>
+<noscript><div class="noscript">Для игры нужен JavaScript.</div></noscript>
+
+<!-- ================= СТАРТ ================= -->
+<section id="start" class="screen start">
+  <header class="topbar">
+    <a class="wordmark" href="#" id="brand-home" aria-label="Dungeon Council">
+      <span class="compass" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width=".8" opacity=".45"/><path d="M32 11l4.5 16.5L53 32l-16.5 4.5L32 53l-4.5-16.5L11 32l16.5-4.5z" fill="currentColor"/><circle cx="32" cy="32" r="3" fill="var(--paper)"/></svg>
+      </span>
+      <span class="wordmark-text"><strong>Dungeon Council</strong><small>настольная история</small></span>
+    </a>
+    <div class="topbar-right">
+      <button class="button button-primary" id="start-top" type="button" disabled>Начать</button>
+      <span class="status" id="start-status"><i></i><span>проверяю…</span></span>
+      <button class="icon-button" id="theme-toggle-start" type="button" title="Сменить тему" aria-label="Сменить тему"></button>
+      <button class="text-button" id="profile-start" type="button">Профиль</button>
+      <button class="text-button" id="help-start" type="button">Справка</button>
     </div>
-    <div id="log"><div class="welcome"><h2>Таверна «Пьяный гусь»</h2>
-      <p class="sub">Арбитр проверяет каждую заявку по правилам SRD 5.1 и бросает кости через MCP-движок,
-        Рассказчик превращает результат в сцену. Кликните по ответу мастера, чтобы увидеть обоснование.</p></div></div>
-    <div class="composer">
-      <textarea id="action" placeholder="Что делает твой персонаж? (Enter — отправить, Shift+Enter — новая строка)"></textarea>
-      <button class="primary" id="send">Ход</button>
+  </header>
+
+  <main class="start-layout">
+    <div class="start-content">
+      <div class="start-intro">
+        <span class="eyebrow">Кампания за одним столом · SRD 5.1</span>
+        <h1>Ваша история.<br><em>Правила — на нас.</em></h1>
+        <p class="lead">Арбитр сверяет каждый шаг со справочником, движок бросает кости и помнит хиты, а Рассказчик превращает проверенный результат в сцену.</p>
+      </div>
+
+      <div class="section-label"><span>01</span><h2>Кем играть</h2><i></i><small>четыре героя, четыре способа решать проблемы</small></div>
+      <div id="hero-grid" class="hero-grid" role="listbox" aria-label="Герои"></div>
+      <button class="button button-outline new-hero-btn" id="new-hero-btn" type="button">+ Создать своего героя</button>
+
+      <div class="section-label"><span>02</span><h2>Что происходит</h2><i></i><small>готовый сюжет или свой собственный</small></div>
+      <div id="scenario-grid" class="scenario-list"></div>
+
+      <section class="custom-story">
+        <div class="custom-story-head">
+          <div class="section-label"><span>03</span><h2>Своя история</h2><i></i><small>опиши завязку — ИИ придумает сюжет и концовку</small></div>
+          <p>Опиши место и завязку в пару строк. Генератор придумает начало, сюжет и логический финал: локации, враги, NPC и карту мира.</p>
+        </div>
+        <textarea id="brief" rows="3" maxlength="2000" placeholder="Затопленная шахта под портом. Культисты ищут реликвию в затопленном штреке…"></textarea>
+        <div class="custom-story-actions">
+          <button class="button button-primary button-large" id="generate-btn" type="button">Сгенерировать свою историю</button>
+          <span id="gen-note" class="micro"></span>
+        </div>
+      </section>
+
+      <div class="start-cta">
+        <button class="button button-primary button-large" id="start-btn" type="button" disabled>Войти в историю</button>
+        <span id="start-summary" class="muted">Сначала выберите героя</span>
+      </div>
     </div>
-  </section>
-  <aside class="right" id="right"></aside>
-</main>
-<div class="uidlg" id="uidlg" hidden>
-  <h2>Оформление интерфейса</h2>
-  <textarea id="uidesc" maxlength="1000" placeholder="Например: светлая тема как пергамент, хиты крупно, инвентарь и карту — направо, заклинания наверх, кнопки «осмотреться» и «атаковать гоблина»"></textarea>
-  <div class="row"><button class="primary" id="uigo">Собрать</button><button id="uireset">Сбросить</button>
-    <span class="sp"></span><button id="uiclose">Закрыть</button></div>
-  <div class="status" id="uistatus">Оформитель меняет только вид экрана: правила и состояние игры ему недоступны.</div>
+
+    <aside class="start-aside">
+      <section class="aside-block">
+        <div class="aside-head"><h2>Продолжить</h2><span id="campaign-count" class="muted"></span></div>
+        <div id="continue-list" class="continue-list"></div>
+      </section>
+
+      <section class="aside-block manifesto">
+        <h2>Почему это работает</h2>
+        <ol>
+          <li><b>Арбитр</b> читает заявку и сверяет её с правилами.</li>
+          <li><b>Движок</b> — единственное место, где меняются хиты и инвентарь.</li>
+          <li><b>Рассказчик</b> получает готовый результат и пишет сцену.</li>
+        </ol>
+      </section>
+    </aside>
+  </main>
+</section>
+
+<!-- ================= ИГРА ================= -->
+<section id="game" class="screen game" hidden>
+  <header class="gamebar">
+    <button class="wordmark wordmark-small" id="home-btn" type="button" title="К списку кампаний">
+      <span class="compass" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M32 11l4.5 16.5L53 32l-16.5 4.5L32 53l-4.5-16.5L11 32l16.5-4.5z" fill="currentColor"/></svg>
+      </span>
+      <span class="wordmark-text"><strong>Dungeon Council</strong></span>
+    </button>
+
+    <div class="game-title">
+      <h1 id="campaign-title">…</h1>
+      <div class="crumbs"><span id="scenario-title">…</span><i>/</i><span id="location-title">…</span><i>/</i>ход <b id="turn-no">1</b></div>
+    </div>
+
+    <div class="game-actions">
+      <button class="button button-outline map-button" id="map-btn" type="button">
+        <span class="icon" data-icon="map"></span><span>Карта</span>
+      </button>
+      <div class="mode-switch" id="mode-switch" role="group" aria-label="Режим мастера">
+        <button type="button" data-mode="multi">Арбитр + Рассказчик</button>
+        <button type="button" data-mode="single">Один агент</button>
+      </div>
+      <span class="status" id="game-status"><i></i><span>…</span></span>
+      <button class="icon-button" id="theme-toggle-game" type="button" title="Сменить тему" aria-label="Сменить тему"></button>
+      <details class="menu" id="game-menu">
+        <summary aria-label="Меню">⋯</summary>
+        <div class="menu-pop">
+          <button type="button" data-menu="map">Открыть карту</button>
+          <button type="button" data-menu="design">Оформление</button>
+          <button type="button" data-menu="profile">Профиль</button>
+          <button type="button" data-menu="help">Справка</button>
+          <button type="button" data-menu="new">Новая кампания</button>
+          <button type="button" data-menu="delete" class="danger">Удалить кампанию</button>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <main class="game-layout">
+    <aside id="sheet" class="sheet" aria-label="Лист персонажа"></aside>
+
+    <section class="story" aria-label="История">
+      <div class="feed" id="feed"></div>
+      <div class="composer-wrap">
+        <div class="quick" id="quick"></div>
+        <div class="composer-row">
+          <textarea id="action" rows="2" maxlength="2000" placeholder="Что делает ваш персонаж?"></textarea>
+          <button class="button button-primary send-button" id="send" type="button">
+            <span>Ход</span><span class="icon" data-icon="arrow"></span>
+          </button>
+        </div>
+        <div class="composer-note"><span>Enter — отправить · Shift+Enter — новая строка</span><span id="mode-note"></span></div>
+      </div>
+    </section>
+
+    <aside class="inspector" aria-label="Обоснование и сцена">
+      <button type="button" class="mobile-close button button-outline" data-close="inspector">Закрыть панель</button>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="why" role="tab" aria-selected="true">Обоснование</button>
+        <button type="button" class="tab" data-tab="scene" role="tab" aria-selected="false">Сцена</button>
+        <button type="button" class="tab" data-tab="journal" role="tab" aria-selected="false">Журнал</button>
+        <button type="button" class="tab" data-tab="memory" role="tab" aria-selected="false">Память</button>
+      </div>
+      <div class="tab-panes">
+        <div id="tab-why" class="tab-pane active" data-pane="why" role="tabpanel"></div>
+        <div id="tab-scene" class="tab-pane" data-pane="scene" role="tabpanel"></div>
+        <div id="tab-journal" class="tab-pane" data-pane="journal" role="tabpanel"></div>
+        <div id="tab-memory" class="tab-pane" data-pane="memory" role="tabpanel"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="mobile-toolbar">
+    <button type="button" data-mobile="sheet">Лист</button>
+    <button type="button" data-mobile="map">Карта</button>
+    <button type="button" data-mobile="inspector">Панель</button>
+  </div>
+</section>
+
+<!-- ================= КАРТА ================= -->
+<div id="map-overlay" class="map-overlay" hidden>
+  <div class="map-panel">
+    <header class="map-header">
+      <div>
+        <span class="eyebrow">Атлас кампании</span>
+        <h2 id="map-title">Карта</h2>
+      </div>
+      <div class="map-controls">
+        <button type="button" class="icon-button" data-map-action="out" title="Уменьшить" aria-label="Уменьшить">−</button>
+        <span id="map-scale" class="map-scale">100%</span>
+        <button type="button" class="icon-button" data-map-action="in" title="Увеличить" aria-label="Увеличить">+</button>
+        <button type="button" class="button button-outline" data-map-action="fit">Вписать</button>
+        <button type="button" class="button button-outline" data-map-action="focus">К комнате</button>
+        <button type="button" class="button button-primary" data-map-action="close">Закрыть</button>
+      </div>
+    </header>
+    <div class="map-stage">
+      <div id="map-canvas" class="map-canvas"></div>
+      <aside id="map-room" class="map-room">
+        <span class="eyebrow">Выберите комнату</span>
+        <p class="muted">Клик по комнате покажет описание, выходы и то, что здесь осталось.</p>
+      </aside>
+    </div>
+    <footer class="map-footer">
+      <div class="map-legend">
+        <span><i class="legend-current"></i>вы здесь</span>
+        <span><i class="legend-visited"></i>посещено</span>
+        <span><i class="legend-unknown"></i>неизвестно</span>
+        <span><i class="legend-locked"></i>заперто</span>
+      </div>
+      <span class="muted">Колесо — масштаб · перетаскивание — сдвиг · клик по комнате — описание</span>
+    </footer>
+  </div>
 </div>
-<script>
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let cid = new URLSearchParams(location.search).get("c") || localStorage.getItem("dc.cid"), turns = [];
 
-async function api(path, opts = {}) {
-  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
-  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
-  return r.json();
-}
+<div id="modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <button class="modal-close" id="modal-close" type="button" aria-label="Закрыть">✕</button>
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+  </div>
+</div>
 
-async function health() {
-  try {
-    const h = await api("/api/health");
-    if (h.providers) { $("#health").innerHTML = `LLM <b>●</b> ${esc(h.providers.join(" → "))}`; return; }
-    $("#health").innerHTML = h.ollama ? `Ollama <b class="${h.narrator ? "" : "bad"}">${h.narrator ? "●" : "модель не найдена"}</b>`
-      : `Ollama <b class="bad">не запущена</b>`;
-  } catch { $("#health").textContent = "API недоступен"; }
-}
+<div id="toasts" class="toasts" aria-live="polite"></div>
 
-async function loadCampaigns() {
-  const list = await api("/api/campaigns");
-  $("#campaign").innerHTML = list.map(c => `<option value="${c.id}">${esc(c.name)} · ${c.id.slice(0,6)}</option>`).join("")
-    || `<option value="">нет кампаний</option>`;
-  if (cid && list.some(c => c.id === cid)) $("#campaign").value = cid; else cid = list[0]?.id;
-  if (cid) await loadCampaign();
-}
-
-async function loadCampaign() {
-  localStorage.setItem("dc.cid", cid);
-  const [c, ui] = await Promise.all([api(`/api/campaigns/${cid}`), api(`/api/campaigns/${cid}/ui`)]);
-  turns = c.turns; lastTurn = null; scene = null; sceneLoc = null; setLayout(ui.layout);
-  renderSheet(c.state, c.map, c.background);
-  $("#log").innerHTML = turns.length ? "" : `<div class="welcome"><h2>${esc(c.state.location.title)}</h2>
-    <p>${esc(c.state.location.description)}</p><p class="sub">${esc(c.background)}</p></div>`;
-  turns.forEach((t, i) => appendTurn(t, i));
-  if (turns.length) renderWhy(turns[turns.length - 1]);
-}
-
-const TITLES = {hero: "Персонаж", hp: "Хиты", abilities: "Характеристики", turn: "Ход", resources: "Ресурсы",
-  spells: "Заклинания", inventory: "Инвентарь", location: "Локация", enemies: "Враги", map: "Карта",
-  quick_actions: "Быстрые заявки", why: "Обоснование"};
-const PALETTES = {
-  tavern: {bg: "#14110f", panel: "#1d1916", "panel-2": "#26211d", line: "#3a322b", text: "#ece3d6", muted: "#a39584",
-    accent: "#d9a441", ok: "#7fb069", bad: "#d1603d", warn: "#d9a441", "on-accent": "#1a1408"},
-  parchment: {bg: "#efe6d2", panel: "#f7f0e1", "panel-2": "#e6dbc3", line: "#cdbd9c", text: "#2b2116", muted: "#6e5d47",
-    accent: "#8a4b16", ok: "#4f7a3a", bad: "#a83a22", warn: "#a06a10", "on-accent": "#fbf5e8"},
-  night: {bg: "#0f1420", panel: "#161c2b", "panel-2": "#1e2638", line: "#2c3650", text: "#dde4f0", muted: "#8a97b0",
-    accent: "#7fa7e0", ok: "#6fb59a", bad: "#d46a6a", warn: "#d9b36a", "on-accent": "#0c1220"},
-  crypt: {bg: "#0c0a0a", panel: "#151112", "panel-2": "#1d1718", line: "#33282a", text: "#e6dcdc", muted: "#8f8183",
-    accent: "#c0392b", ok: "#7fa06a", bad: "#e0533f", warn: "#d08a3a", "on-accent": "#fff4f2"},
-  forest: {bg: "#101611", panel: "#172019", "panel-2": "#1f2a21", line: "#2f3e31", text: "#e3eadb", muted: "#93a38c",
-    accent: "#a3c46a", ok: "#7fb069", bad: "#d1603d", warn: "#d9a441", "on-accent": "#141c0e"},
-};
-const FONTS = {serif: "var(--serif)", sans: "var(--sans)", mono: "var(--mono)"};
-const WIDTHS = {narrow: "560px", normal: "720px", wide: "940px"};
-let layout = null, view = null, lastTurn = null;
-
-function applyTheme(t) {
-  const root = document.documentElement.style, pal = PALETTES[t.palette] || PALETTES.tavern;
-  for (const [k, v] of Object.entries(pal)) root.setProperty(`--${k}`, v);
-  if (/^#[0-9a-f]{6}$/i.test(t.accent || "")) root.setProperty("--accent", t.accent);
-  root.setProperty("--story-font", FONTS[t.font] || FONTS.serif);
-  root.setProperty("--scale", Math.min(1.3, Math.max(0.85, Number(t.font_scale) || 1)));
-  root.setProperty("--story-w", WIDTHS[t.story_width] || WIDTHS.normal);
-}
-
-const W = {
-  hero: ({c}) => `<div class="name">${esc(c.name)}</div><div class="sub">${esc(c.class)} ${c.level} ур. · КД ${c.ac} · ${c.gold} зм</div>`,
-  hp: ({c}) => { const p = Math.round(100 * c.hp.current / c.hp.max);
-    return `<div class="bar"><i style="width:${p}%;background:${p < 35 ? "var(--bad)" : "var(--ok)"}"></i></div>
-      <div class="sub">Хиты ${c.hp.current}/${c.hp.max} ${c.conditions.map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div>`; },
-  abilities: ({c}) => `<div class="stats">${Object.entries(c.abilities).map(([k, v]) =>
-    `<div class="stat"><b>${v}</b><small>${k.toUpperCase()} ${v >= 10 ? "+" : ""}${Math.floor((v-10)/2)}</small></div>`).join("")}</div>`,
-  turn: ({s}) => `<span class="chip">ход ${s.turn.number}</span><span class="chip">действие: ${s.turn.actions}</span><span class="chip">бонус: ${s.turn.bonus}</span>`,
-  resources: ({c}) => Object.entries(c.spell_slots).map(([l, n]) => `<span class="chip">ячейки ${l} ур.: ${n}</span>`).join("")
-    + Object.entries(c.features).map(([f, n]) => `<span class="chip">${esc(f)}: ${n}</span>`).join(""),
-  spells: ({c}) => c.spells_known.map(x => `<span class="chip">${esc(x)}</span>`).join(""),
-  inventory: ({c}) => { const inv = Object.entries(c.inventory).filter(([,q]) => q > 0);
-    return inv.length ? `<ul class="inv">${inv.map(([k, q]) => `<li><span>${esc(k)}</span><span>×${q}</span></li>`).join("")}</ul>` : ""; },
-  location: ({s}) => `<div class="name">${esc(s.location.title)}</div><div class="sub">Выходы: ${s.location.exits.map(esc).join(", ")}</div>
-    ${Object.keys(s.location.loot).length ? `<div class="sub">Добыча: ${Object.entries(s.location.loot).map(([k,q]) => `${esc(k)} ×${q}`).join(", ")}</div>` : ""}`,
-  enemies: ({s}) => s.location.enemies.map(e => `<div class="enemy ${e.hp <= 0 ? "dead" : ""}"><span>${esc(e.name)}
-    <small class="sub">${esc(e.id)}</small>${e.conditions.length ? " 💤" : ""}</span><span>${e.hp}/${e.hp_max} · КД ${e.ac}</span></div>`).join("")
-    || `<div class="empty">Врагов нет</div>`,
-  map: ({map}) => map ? `<pre class="map">${esc(map.join("\n"))}</pre>` : "",
-  quick_actions: () => layout.quick_actions.length ? `<div class="qa">${layout.quick_actions.map((a, i) =>
-    `<button data-qa="${i}">${esc(a)}</button>`).join("")}</div>` : "",
-  why: () => `<div id="why-body"><p class="empty">Здесь появятся вердикт арбитра, правила и броски.</p></div>`,
-};
-
-function renderPanels() {
-  if (!layout) return;
-  const ctx = view ? {s: view.state, c: view.state.character, map: view.map} : null;
-  for (const col of ["left", "right"]) {
-    const html = layout[col].map(w => {
-      if (!ctx && w.id !== "why") return "";
-      const body = W[w.id]?.(ctx || {});
-      if (!body) return "";
-      return `<div class="w size-${w.size} ${w.collapsed ? "collapsed" : ""}" data-w="${w.id}">
-        <h2 class="wt">${esc(w.title || TITLES[w.id])}</h2><div class="wb">${body}</div></div>`;
-    }).join("");
-    const el = $("#" + col);
-    el.innerHTML = html || (col === "left" && !ctx ? `<p class="empty">Создайте кампанию.</p>` : "");
-    el.hidden = !el.innerHTML;
-  }
-  $("main").style.setProperty("--cols", [$("#left").hidden ? "" : "280px", "1fr", $("#right").hidden ? "" : "340px"].join(" ").trim());
-  document.querySelectorAll(".w > h2.wt").forEach(h => h.onclick = () => h.parentElement.classList.toggle("collapsed"));
-  document.querySelectorAll("[data-qa]").forEach(b => b.onclick = () => {
-    $("#action").value = layout.quick_actions[+b.dataset.qa]; $("#action").focus(); });
-  if (lastTurn) renderWhy(lastTurn);
-}
-
-function setLayout(l) { layout = l; applyTheme(l.theme); renderPanels(); }
-
-function renderSheet(s, map, bg) { view = {state: s, map, bg: bg ?? view?.bg}; renderPanels(); ensureScene(); }
-
-function appendTurn(t, i) {
-  const log = $("#log");
-  log.querySelector(".welcome")?.remove();
-  log.insertAdjacentHTML("beforeend", `<div class="msg player">${esc(t.action)}</div>
-    <div class="msg gm" data-i="${i}">${esc(t.narration)}<div class="meta">
-    ${t.mode === "single" ? "один агент" : `<span class="verdict ${t.verdict}">${t.verdict ?? ""}</span>`}
-    · ${t.latency_s}s · ${(t.tool_calls || []).length} инстр.</div></div>`);
-  log.lastElementChild.onclick = () => renderWhy(turns[i]);
-  log.scrollTop = log.scrollHeight;
-}
-
-function renderWhy(t) {
-  lastTurn = t;
-  const box = $("#why-body");
-  if (!box) return;
-  const rules = (t.rules || []).map(r => `<div class="rule"><code>${r.id}</code> <b>${esc(r.title)}</b><p>${esc(r.text)}</p></div>`).join("");
-  const tools = (t.tool_calls || []).map(c => {
-    const r = c.result || {}, fail = r.ok === false;
-    return `<div class="tool ${fail ? "fail" : ""}"><span class="n">${c.tool}</span>${c.auto ? " (авто)" : ""}
-      ${esc(JSON.stringify(c.args))}<br>${esc(r.message ?? JSON.stringify(r).slice(0, 200))}</div>`;
-  }).join("");
-  box.innerHTML = `<div class="sub">trace ${esc(t.trace_id ?? "")}</div>
-    ${t.mode === "single" ? `<p class="sub">Режим одного агента: отдельного вердикта нет.</p>` :
-      `<div class="verdict ${t.verdict}">${t.verdict ?? "—"}</div><p>${esc(t.rationale)}</p>`}
-    ${(t.facts || []).length ? `<h2>Факты</h2><ul>${t.facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
-    <h2>Правила</h2>${rules || `<p class="empty">Нет ссылок</p>`}
-    <h2>Вызовы MCP</h2>${tools || `<p class="empty">Инструменты не вызывались</p>`}`;
-}
-
-async function send() {
-  const action = $("#action").value.trim();
-  if (!action || !cid) return;
-  $("#send").disabled = true; $("#send").textContent = "Мастер думает…";
-  try {
-    const t = await api(`/api/campaigns/${cid}/turn`, {method: "POST", body: JSON.stringify({action, mode: $("#mode").value})});
-    turns.push(t); appendTurn(t, turns.length - 1); renderWhy(t);
-    const c = await api(`/api/campaigns/${cid}`); renderSheet(c.state, c.map);
-    $("#action").value = "";
-  } catch (e) { alert(e.message); }
-  finally { $("#send").disabled = false; $("#send").textContent = "Ход"; }
-}
-
-$("#send").onclick = send;
-$("#action").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
-$("#campaign").onchange = e => { cid = e.target.value; loadCampaign(); };
-$("#new").onclick = async () => {
-  const hero = $("#hero").value;
-  const {id} = await api("/api/campaigns", {method: "POST", body: JSON.stringify({name: hero === "bram" ? "Пропавшая сестра" : "Украденный гримуар", character: hero})});
-  cid = id; await loadCampaigns();
-};
-async function designUI(method, body) {
-  if (!cid) { $("#uistatus").textContent = "Сначала создайте кампанию."; return; }
-  const st = $("#uistatus");
-  $("#uigo").disabled = $("#uireset").disabled = true;
-  st.className = "status"; st.textContent = method === "POST" ? "Оформитель собирает экран…" : "Сбрасываю…";
-  try {
-    const r = await api(`/api/campaigns/${cid}/ui`, {method, ...(body ? {body: JSON.stringify(body)} : {})});
-    setLayout(r.layout);
-    if (r.ok === false) { st.className = "status bad"; st.textContent = r.error; }
-    else st.textContent = r.layout.notes || "Готово.";
-  } catch (e) { st.className = "status bad"; st.textContent = e.message; }
-  finally { $("#uigo").disabled = $("#uireset").disabled = false; }
-}
-$("#uibtn").onclick = () => { $("#uidlg").hidden = !$("#uidlg").hidden; if (!$("#uidlg").hidden) $("#uidesc").focus(); };
-$("#uiclose").onclick = () => $("#uidlg").hidden = true;
-$("#uigo").onclick = () => { const d = $("#uidesc").value.trim(); if (d) designUI("POST", {description: d}); };
-$("#uireset").onclick = () => designUI("DELETE");
-$("#uidesc").onkeydown = e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("#uigo").click(); };
-
-// ---------- 2D-сцена: спрайты Kenney Tiny Dungeon (CC0), план рисует агент-Художник ----------
-const SHEET = new Image(); SHEET.src = "/assets/tiny-dungeon.png"; SHEET.onload = () => drawScene();
-let scene = null, sceneLoc = null, sceneBusy = false, sceneScale = 1;
-
-function exitCell(e, sc) {
-  return {n: [e.pos + 1, 0], s: [e.pos + 1, sc.height + 1], w: [0, e.pos + 1], e: [sc.width + 1, e.pos + 1]}[e.side];
-}
-
-function sceneEntities() {
-  if (!scene || !view) return [];
-  const st = view.state, enemies = Object.fromEntries(st.location.enemies.map(e => [e.id, e]));
-  const out = [];
-  scene.exits.forEach(e => { const [gx, gy] = exitCell(e, scene); out.push({type: "exit", gx, gy, tile: e.tile, e,
-    tip: `Выход: ${e.title}`, act: `Иду в локацию «${e.title}»`}); });
-  scene.objects.forEach(o => out.push({type: "object", gx: o.x + 1, gy: o.y + 1, tile: o.tile, tip: o.label,
-    act: `Осматриваю: ${o.label}`}));
-  scene.loot.forEach(l => { if ((st.location.loot[l.item] || 0) > 0) out.push({type: "loot", gx: l.x + 1, gy: l.y + 1,
-    tile: l.tile, tip: `Добыча: ${l.item}`, act: `Подбираю ${l.item}`}); });
-  scene.creatures.forEach(c => {
-    const en = enemies[c.ref], dead = en && en.hp <= 0;
-    const tip = c.kind === "hero" ? `${c.name} (вы)` : en ? `${en.name} · ${en.hp}/${en.hp_max} хитов · КД ${en.ac}${dead ? " · повержен" : ""}${en.conditions.length ? " · " + en.conditions.join(", ") : ""}` : c.name;
-    const act = c.kind === "enemy" ? (dead ? `Обыскиваю тело: ${en.name}` : `Атакую ${en.name}`) : c.kind === "npc" ? `Говорю с ${c.name}` : "";
-    out.push({type: c.kind, gx: c.x + 1, gy: c.y + 1, tile: c.tile, tip, act, en, dead});
-  });
-  return out;
-}
-
-function drawScene() {
-  const cv = $("#scene"), box = $("#scene-view");
-  if (!scene || !SHEET.complete || !SHEET.naturalWidth) { cv.width = cv.height = 0; return; }
-  const gw = scene.width + 2, gh = scene.height + 2, T = 16;
-  const fit = Math.min((box.clientWidth - 16) / (gw * T), (box.clientHeight - 16) / (gh * T));
-  sceneScale = Math.max(1, fit >= 2 ? Math.floor(fit) : fit);
-  cv.width = gw * T; cv.height = gh * T;
-  cv.style.width = `${gw * T * sceneScale}px`; cv.style.height = `${gh * T * sceneScale}px`;
-  const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
-  const tile = (i, gx, gy, a = 1) => { ctx.globalAlpha = a;
-    ctx.drawImage(SHEET, (i % 12) * T, Math.floor(i / 12) * T, T, T, gx * T, gy * T, T, T); ctx.globalAlpha = 1; };
-  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
-    const wall = x === 0 || y === 0 || x === gw - 1 || y === gh - 1;
-    tile(wall ? scene.wall_tile : scene.floor_tile, x, y);
-    // вариации пола: детерминированный шум по клетке, только декаль под объектами
-    const h = ((x * 73856093) ^ (y * 19349663) ^ scene.width * 83492791) >>> 0;
-    if (!wall && h % 9 === 0) tile(scene.floor === "sand" ? 49 + (h >> 4) % 3 : [12, 24][(h >> 4) % 2], x, y, 0.55);
-  }
-  for (const it of sceneEntities()) {
-    if (it.type === "exit") { tile(scene.floor_tile, it.gx, it.gy); tile(it.tile, it.gx, it.gy); continue; }
-    if (it.type === "loot") { ctx.fillStyle = "rgba(255,210,90,.35)"; ctx.fillRect(it.gx * T + 1, it.gy * T + 1, T - 2, T - 2); }
-    if (it.type === "hero") { ctx.fillStyle = "rgba(127,176,105,.45)"; ctx.beginPath();
-      ctx.ellipse(it.gx * T + 8, it.gy * T + 14, 6, 2.5, 0, 0, 7); ctx.fill(); }
-    tile(it.tile, it.gx, it.gy, it.dead ? 0.35 : 1);
-    if (it.en && !it.dead) {
-      const p = Math.max(0, it.en.hp / it.en.hp_max);
-      ctx.fillStyle = "#000"; ctx.fillRect(it.gx * T + 2, it.gy * T, 12, 2);
-      ctx.fillStyle = p < 0.35 ? "#d1603d" : "#e0533f"; ctx.fillRect(it.gx * T + 2, it.gy * T, Math.ceil(12 * p), 2);
-      if (it.en.conditions.length) { ctx.fillStyle = "#7fa7e0"; ctx.fillRect(it.gx * T + 13, it.gy * T + 3, 2, 2); }
-    }
-    if (it.dead) { ctx.strokeStyle = "#d1603d"; ctx.lineWidth = 1; ctx.beginPath();
-      ctx.moveTo(it.gx * T + 4, it.gy * T + 4); ctx.lineTo(it.gx * T + 12, it.gy * T + 12);
-      ctx.moveTo(it.gx * T + 12, it.gy * T + 4); ctx.lineTo(it.gx * T + 4, it.gy * T + 12); ctx.stroke(); }
-  }
-}
-
-function sceneHit(ev) {
-  const r = $("#scene").getBoundingClientRect();
-  const gx = Math.floor((ev.clientX - r.left) / (16 * sceneScale)), gy = Math.floor((ev.clientY - r.top) / (16 * sceneScale));
-  const ents = sceneEntities().filter(e => e.gx === gx && e.gy === gy);
-  return {hit: ents[ents.length - 1], x: ev.clientX - $("#scene-view").getBoundingClientRect().left,
-          y: ev.clientY - $("#scene-view").getBoundingClientRect().top};
-}
-
-$("#scene").onmousemove = ev => {
-  const {hit, x, y} = sceneHit(ev), tip = $("#scene-tip");
-  tip.hidden = !hit; if (!hit) return;
-  tip.textContent = hit.tip + (hit.act ? "  · клик — заявка" : "");
-  tip.style.left = `${Math.min(x + 14, $("#scene-view").clientWidth - tip.offsetWidth - 4)}px`; tip.style.top = `${y + 14}px`;
-  $("#scene").style.cursor = hit.act ? "pointer" : "crosshair";
-};
-$("#scene").onmouseleave = () => $("#scene-tip").hidden = true;
-$("#scene").onclick = ev => { const {hit} = sceneHit(ev); if (hit?.act) { $("#action").value = hit.act; $("#action").focus(); } };
-
-function setScene(sc) {
-  scene = sc; sceneLoc = sc?.location ?? null;
-  $("#scene-title").textContent = sc?.title || view?.state.location.title || "Сцена";
-  $("#scene-caption").textContent = sc?.caption || "";
-  drawScene();
-}
-
-async function ensureScene(force = false) {
-  if (!cid || !view || sceneBusy) return;
-  const loc = view.state.location.id;
-  if (!force && sceneLoc === loc && scene) { drawScene(); return; }
-  sceneBusy = true; $("#scene-draw").disabled = true;
-  const forCid = cid;
-  try {
-    let sc = force ? null : (await api(`/api/campaigns/${forCid}/scene`)).scene, err = "";
-    if (!sc) {
-      $("#scene-wait").hidden = false; $("#scene-wait").textContent = "Художник рисует комнату…";
-      const r = await api(`/api/campaigns/${forCid}/scene`, {method: "POST", body: JSON.stringify({wish: force ? $("#scene-wish").value.trim() : ""})});
-      sc = r.scene; err = r.error || "";
-    }
-    if (forCid === cid) { setScene(sc); if (err) $("#scene-caption").textContent = err; }
-  } catch (e) { $("#scene-caption").textContent = e.message; }
-  finally { sceneBusy = false; $("#scene-draw").disabled = false; $("#scene-wait").hidden = true;
-    if (!force && view && sceneLoc !== view.state.location.id && forCid === cid) ensureScene(); }
-}
-$("#scene-draw").onclick = () => ensureScene(true);
-$("#scene-wish").onkeydown = e => { if (e.key === "Enter") ensureScene(true); };
-new ResizeObserver(() => drawScene()).observe($("#scene-view"));
-
-health(); loadCampaigns(); setInterval(health, 15000);
-</script>
+<script src="/static/map.js" defer></script>
+<script src="/static/panels.js" defer></script>
+<script src="/static/app.js" defer></script>
 </body>
 </html>

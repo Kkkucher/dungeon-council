@@ -1,0 +1,83 @@
+{
+  "id": "ten",
+  "name": "Тень",
+  "class": "rogue",
+  "level": 2,
+  "portrait": "dagger",
+  "background": "Вор из Старого квартала. Работает за долю и не задаёт лишних вопросов.",
+  "goal": "",
+  "difficulties": [
+    "средняя",
+    "скрытая атака и хитрое действие",
+    "хорошо вскрывает и крадётся"
+  ],
+  "abilities": {
+    "str": 10,
+    "dex": 17,
+    "con": 14,
+    "int": 12,
+    "wis": 13,
+    "cha": 8
+  },
+  "ac": 15,
+  "hp": {
+    "current": 17,
+    "max": 17
+  },
+  "speed": 30,
+  "skills": [
+    "stealth",
+    "sleight_of_hand",
+    "perception",
+    "deception",
+    "acrobatics"
+  ],
+  "weapons": {
+    "рапира": {
+      "damage": "1d8",
+      "type": "колющий",
+      "ability": "finesse",
+      "item": "рапира"
+    },
+    "короткий лук": {
+      "damage": "1d6",
+      "type": "колющий",
+      "ability": "dex",
+      "item": "короткий лук",
+      "ranged": true
+    },
+    "кинжал": {
+      "damage": "1d4",
+      "type": "колющий",
+      "ability": "finesse",
+      "item": "кинжал"
+    }
+  },
+  "spells": {
+    "known": [],
+    "slots": {},
+    "slots_max": {},
+    "ability": null
+  },
+  "features": {},
+  "features_max": {},
+  "passives": [
+    "sneak_attack",
+    "cunning_action"
+  ],
+  "inventory": {
+    "рапира": 1,
+    "короткий лук": 1,
+    "кинжал": 2,
+    "кожаный доспех": 1,
+    "воровские инструменты": 1,
+    "зелье лечения": 1,
+    "верёвка": 1,
+    "трут": 1,
+    "плащ": 1
+  },
+  "gold": 12,
+  "conditions": [],
+  "xp": 0,
+  "order": 30
+}

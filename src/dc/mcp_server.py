@@ -32,6 +32,9 @@ def _mutate(campaign_id: str, fn: Callable[..., dict[str, Any]], tool: str, **kw
     except (ValueError, KeyError, TypeError) as e:
         result = {"ok": False, "message": f"Ошибка аргументов: {e}", "rule_ids": []}
     if result.get("ok"):
+        quest_updates = engine.advance_quests(state)
+        if quest_updates:
+            result["quest_updates"] = quest_updates
         store().save(campaign_id, state)
     store().add_event(campaign_id, "tool", {"tool": tool, "args": kwargs, "result": result})
     return result
@@ -46,8 +49,9 @@ def get_state(campaign_id: str) -> dict:
 
 @mcp.tool()
 def lookup_rules(campaign_id: str, query: str, k: int = 4) -> list[dict]:
-    """Поиск по справочнику правил. Возвращает блоки с id для цитирования."""
-    return [{"id": r.id, "title": r.title, "text": r.text} for r in rules.index().search(query, k)]
+    """Поиск по справочнику (правила, бестиарий, заклинания, предметы, локации)."""
+    return [{"source": d.source, "id": d.id, "title": d.title, "text": d.text}
+            for d in rules.doc_index().search(query, k)]
 
 
 @mcp.tool()
@@ -93,7 +97,8 @@ def use_item(campaign_id: str, item: str) -> dict:
 
 @mcp.tool()
 def use_feature(campaign_id: str, feature: str) -> dict:
-    """Использовать умение класса: second_wind | action_surge."""
+    """Использовать умение класса: second_wind | action_surge (воин), cunning_action (плут),
+    channel_divinity (жрец, изгнание нежити)."""
     return _mutate(campaign_id, engine.use_feature, "use_feature", feature=feature)
 
 

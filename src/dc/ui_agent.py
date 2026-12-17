@@ -14,7 +14,6 @@ import logging
 import re
 from typing import Any
 
-from . import agents
 from .config import settings
 from .llm import LLMError, OllamaChat, extract_json
 
@@ -67,6 +66,12 @@ DEFAULT_LAYOUT: dict[str, Any] = {
 
 def default_layout() -> dict[str, Any]:
     return copy.deepcopy(DEFAULT_LAYOUT)
+
+
+def _player_block(description: str) -> str:
+    """Изоляция недоверенного ввода игрока (не даём закрыть тег и раздуть контекст)."""
+    safe = description.replace("<", "‹").replace(">", "›")[:MAX_DESCRIPTION_LEN]
+    return f"<player_action>\n{safe}\n</player_action>"
 
 
 def _clean_text(value: Any, limit: int) -> str:
@@ -205,7 +210,7 @@ class UIDesigner:
             {"role": "user", "content": (
                 f"<character>\n{json.dumps(character_brief(state), ensure_ascii=False)}\n</character>\n\n"
                 f"<current_layout>\n{json.dumps(current, ensure_ascii=False)}\n</current_layout>\n\n"
-                f"{agents.player_block(description[:MAX_DESCRIPTION_LEN])}")},
+                f"{_player_block(description[:MAX_DESCRIPTION_LEN])}")},
         ]
         try:
             msg = await self.llm.chat(self.model, messages, fmt="json", temperature=0.4)

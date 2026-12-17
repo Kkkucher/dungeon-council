@@ -79,3 +79,98 @@ def index() -> RuleIndex:
 
 def get(rule_id: str) -> Rule | None:
     return load_rules().get(rule_id)
+
+
+# ---------- единый корпус для RAG (правила + бестиарий + заклинания + предметы + локации) ----------
+@dataclass(frozen=True)
+class Doc:
+    source: str
+    id: str
+    title: str
+    text: str
+
+
+def _monster_text(m) -> str:
+    parts = [f"Монстр {m.name}: КД {m.ac}, хиты {m.hp}, атака +{m.attack_bonus} ({m.damage})"]
+    if m.xp:
+        parts.append(f"опыт {m.xp}")
+    if m.notes:
+        parts.append(m.notes)
+    return "; ".join(parts)
+
+
+def _spell_text(s) -> str:
+    parts = [f"Заклинание {s.name} ({s.level} уровень)"]
+    if s.damage:
+        parts.append(f"урон {s.damage}")
+    if s.heal:
+        parts.append(f"лечение {s.heal}")
+    if s.notes:
+        parts.append(s.notes)
+    return "; ".join(parts)
+
+
+def _item_text(it) -> str:
+    parts = [f"Предмет {it.name}"]
+    if it.description:
+        parts.append(it.description)
+    if it.dice:
+        parts.append(f"кость {it.dice}")
+    return "; ".join(parts)
+
+
+@lru_cache(maxsize=1)
+def load_docs() -> tuple[Doc, ...]:
+    """Единый корпус RAG: правила, бестиарий, заклинания, предметы, локации сценариев."""
+    from . import content
+
+    docs: list[Doc] = [Doc("rules", r.id, r.title, r.text) for r in load_rules().values()]
+    for mid, m in content.monsters().items():
+        docs.append(Doc("bestiary", f"bestiary/{mid}", m.name, _monster_text(m)))
+    for name, s in content.spells().items():
+        docs.append(Doc("spells", f"spells/{name}", s.name, _spell_text(s)))
+    for name, it in content.items().items():
+        docs.append(Doc("items", f"items/{name}", it.name, _item_text(it)))
+    for sid, sc in content.scenarios().items():
+        for lid, loc in sc.locations.items():
+            text = f"Локация {loc.title}: {loc.description}"
+            if loc.exits:
+                text += f" Выходы: {', '.join(loc.exits)}"
+            docs.append(Doc("locations", f"locations/{sid}/{lid}", loc.title, text))
+    return tuple(docs)
+
+
+class DocIndex:
+    def __init__(self) -> None:
+        self.docs = list(load_docs())
+        self.tokens = [tokenize(f"{d.title} {d.title} {d.text}") for d in self.docs]
+        self.avgdl = sum(map(len, self.tokens)) / max(1, len(self.tokens))
+        df: Counter[str] = Counter()
+        for t in self.tokens:
+            df.update(set(t))
+        n = len(self.tokens)
+        self.idf = {t: math.log(1 + (n - f + 0.5) / (f + 0.5)) for t, f in df.items()}
+        self.tf = [Counter(t) for t in self.tokens]
+
+    def search(self, query: str, k: int = 4) -> list[Doc]:
+        q = tokenize(query)
+        k1, b = 1.5, 0.75
+        scores = []
+        for i, tf in enumerate(self.tf):
+            dl = len(self.tokens[i])
+            s = sum(
+                self.idf.get(t, 0) * tf[t] * (k1 + 1) / (tf[t] + k1 * (1 - b + b * dl / self.avgdl))
+                for t in q if t in tf
+            )
+            scores.append((s, i))
+        scores.sort(reverse=True)
+        return [self.docs[i] for s, i in scores[:k] if s > 0]
+
+
+@lru_cache(maxsize=1)
+def doc_index() -> DocIndex:
+    return DocIndex()
+
+
+def doc_count() -> int:
+    return len(load_docs())

@@ -29,6 +29,20 @@ class OllamaChat:
     async def aclose(self) -> None:
         await self.client.aclose()
 
+    def describe(self) -> dict[str, Any]:
+        return {"kind": "ollama", "model": settings.narrator_model, "url": self.base_url}
+
+    async def health(self) -> dict[str, Any]:
+        try:
+            async with httpx.AsyncClient(timeout=3) as c:
+                tags = (await c.get(f"{self.base_url}/api/tags")).json()
+            names = {m.get("name") for m in tags.get("models", [])}
+            ok = settings.narrator_model in names
+            return {"ok": ok, **self.describe(),
+                    "detail": "модель найдена" if ok else f"модель {settings.narrator_model} не загружена"}
+        except httpx.HTTPError as e:
+            return {"ok": False, **self.describe(), "detail": f"Ollama недоступна: {e}"}
+
     async def chat(self, model: str, messages: list[dict[str, Any]], tools: list[dict] | None = None,
                    fmt: str | None = None, temperature: float = 0.3, retries: int = 2) -> dict[str, Any]:
         body: dict[str, Any] = {

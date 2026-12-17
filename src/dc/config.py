@@ -1,13 +1,14 @@
-"""Настройки из переменных окружения (и .env, если есть). Секретов нет."""
+"""Настройки из переменных окружения (и .env, если есть). Секретов в проекте нет."""
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
+VAR = ROOT / "var"
 
 
 def _load_dotenv() -> None:
@@ -35,7 +36,6 @@ class Settings:
     narrator_model: str = os.getenv("DC_NARRATOR_MODEL", DEFAULT_MODEL)
     arbiter_model: str = os.getenv("DC_ARBITER_MODEL", DEFAULT_MODEL)
     ui_model: str = os.getenv("DC_UI_MODEL", DEFAULT_MODEL)
-    scene_model: str = os.getenv("DC_SCENE_MODEL", DEFAULT_MODEL)
     num_ctx: int = int(os.getenv("DC_NUM_CTX", "8192"))
     db_path: Path = ROOT / os.getenv("DC_DB_PATH", "var/dc.sqlite3")
     seed: str = os.getenv("DC_SEED", "")
@@ -43,6 +43,17 @@ class Settings:
     # Порядок провайдеров LLM: "ollama" (по умолчанию) или, например, "gemini,groq,ollama"
     llm_chain: str = os.getenv("DC_LLM_CHAIN", "ollama")
     llm_timeout: float = float(os.getenv("DC_LLM_TIMEOUT", "300"))
+    # Швы интеграции с командой: module:Class или путь к .py:Class.
+    gm_impl: str = os.getenv("DC_GM_IMPL", ".kostyl/egor_agent.py:GameMaster")
+    world_impl: str = os.getenv("DC_WORLD_IMPL", "static")
+    chat_impl: str = os.getenv("DC_CHAT_IMPL", "core")
+    # MCP-клиент в том же процессе (быстрее, нужно для тестов и офлайн-демо).
+    mcp_inmemory: bool = os.getenv("DC_MCP_INMEMORY", "").lower() in ("1", "true", "yes")
+    # Разрешить генерацию мира через DC_WORLD_IMPL (иначе только готовые сценарии).
+    worldgen: bool = os.getenv("DC_WORLDGEN", "auto").lower() not in ("0", "false", "no")
+    cors_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
+        x.strip() for x in os.getenv("DC_CORS", "").split(",") if x.strip()
+    ))
 
 
 settings = Settings()

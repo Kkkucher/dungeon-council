@@ -3,20 +3,76 @@
   "name": "Брам Железный Кулак",
   "class": "fighter",
   "level": 3,
-  "background": "Бывший стражник порта. Ищет пропавшую сестру, которую в последний раз видели в таверне «Пьяный гусь».",
-  "abilities": {"str": 16, "dex": 14, "con": 14, "int": 10, "wis": 12, "cha": 8},
-  "ac": 18,
-  "hp": {"current": 28, "max": 28},
-  "speed": 30,
-  "skills": ["athletics", "perception", "intimidation", "survival"],
-  "weapons": {
-    "длинный меч": {"damage": "1d8", "type": "рубящий", "ability": "str"},
-    "метательное копьё": {"damage": "1d6", "type": "колющий", "ability": "str", "item": "метательное копьё"}
+  "portrait": "sword",
+  "background": "Бывший стражник порта, разочарованный в службе. Закалён в драках и привык полагаться на крепкий кулак.",
+  "goal": "",
+  "difficulties": [
+    "для новичка",
+    "много хитов и высокий КД",
+    "Второе дыхание и Всплеск действий"
+  ],
+  "abilities": {
+    "str": 16,
+    "dex": 14,
+    "con": 14,
+    "int": 10,
+    "wis": 12,
+    "cha": 8
   },
-  "spells": {"known": [], "slots": {}, "slots_max": {}, "ability": null},
-  "features": {"second_wind": 1, "action_surge": 1},
-  "features_max": {"second_wind": 1, "action_surge": 1},
-  "inventory": {"длинный меч": 1, "щит": 1, "кольчуга": 1, "метательное копьё": 4, "зелье лечения": 2, "верёвка": 1, "факел": 3},
+  "ac": 18,
+  "hp": {
+    "current": 28,
+    "max": 28
+  },
+  "speed": 30,
+  "skills": [
+    "athletics",
+    "perception",
+    "intimidation",
+    "survival"
+  ],
+  "weapons": {
+    "длинный меч": {
+      "damage": "1d8",
+      "type": "рубящий",
+      "ability": "str",
+      "item": "длинный меч"
+    },
+    "метательное копьё": {
+      "damage": "1d6",
+      "type": "колющий",
+      "ability": "str",
+      "item": "метательное копьё",
+      "thrown": true
+    }
+  },
+  "spells": {
+    "known": [],
+    "slots": {},
+    "slots_max": {},
+    "ability": null
+  },
+  "features": {
+    "second_wind": 1,
+    "action_surge": 1
+  },
+  "features_max": {
+    "second_wind": 1,
+    "action_surge": 1
+  },
+  "passives": [],
+  "inventory": {
+    "длинный меч": 1,
+    "щит": 1,
+    "кольчуга": 1,
+    "метательное копьё": 4,
+    "зелье лечения": 2,
+    "верёвка": 1,
+    "факел": 3,
+    "трут": 1
+  },
   "gold": 15,
-  "conditions": []
+  "conditions": [],
+  "xp": 0,
+  "order": 10
 }

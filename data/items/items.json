@@ -1,0 +1,192 @@
+[
+  {
+    "name": "зелье лечения",
+    "kind": "heal",
+    "dice": "2d4+2",
+    "rule": "items.healing-potion",
+    "description": "Красная жидкость. Действие: восстановить 2d4+2 хитов."
+  },
+  {
+    "name": "зелье большего лечения",
+    "kind": "heal",
+    "dice": "4d4+4",
+    "rule": "items.greater-healing-potion",
+    "description": "Густое зелье с золотой печатью. Действие: восстановить 4d4+4 хитов."
+  },
+  {
+    "name": "травяной отвар",
+    "kind": "heal",
+    "dice": "1d4",
+    "rule": "items.herbal-draught",
+    "description": "Горький отвар. Действие: восстановить 1d4 хитов."
+  },
+  {
+    "name": "противоядие",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Помогает от ядов; в MVP яды не отслеживаются."
+  },
+  {
+    "name": "серебряный ключ",
+    "kind": "quest",
+    "rule": "items.inventory",
+    "description": "Ключ от фальшивой стены в погребе."
+  },
+  {
+    "name": "письмо контрабандистов",
+    "kind": "quest",
+    "rule": "items.inventory",
+    "description": "Письмо с именем пропавшей и приказом увести её на склад."
+  },
+  {
+    "name": "ключ от кандалов",
+    "kind": "quest",
+    "rule": "items.inventory",
+    "description": "Тяжёлый железный ключ с клеймом склада."
+  },
+  {
+    "name": "медальон сестры",
+    "kind": "quest",
+    "rule": "items.inventory",
+    "description": "Медальон пропавшей. Доказательство, что она была здесь."
+  },
+  {
+    "name": "ключ архивариуса",
+    "kind": "quest",
+    "rule": "items.inventory",
+    "description": "Латунный ключ от двери в крипту академии."
+  },
+  {
+    "name": "гримуар",
+    "kind": "quest",
+    "rule": "items.inventory",
+    "description": "Украденный гримуар архимага. Пахнет грозой."
+  },
+  {
+    "name": "тесак",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Тяжёлый кухонный тесак."
+  },
+  {
+    "name": "свеча",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Свеча из жёлтого воска."
+  },
+  {
+    "name": "целительные травы",
+    "kind": "heal",
+    "dice": "1d4",
+    "rule": "items.herbal-draught",
+    "description": "Пучок трав: действие, восстановить 1d4 хитов."
+  },
+  {
+    "name": "верёвка",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Пеньковая верёвка, 15 метров."
+  },
+  {
+    "name": "трут",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Кремень и трут."
+  },
+  {
+    "name": "факел",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Факел, горит час."
+  },
+  {
+    "name": "плащ",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Тёмный дорожный плащ."
+  },
+  {
+    "name": "воровские инструменты",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Отмычки и щупы."
+  },
+  {
+    "name": "книга заклинаний",
+    "kind": "quest",
+    "rule": "items.inventory",
+    "description": "Личная книга заклинаний Лиры."
+  },
+  {
+    "name": "мешочек с компонентами",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Компоненты для заклинаний."
+  },
+  {
+    "name": "священный символ",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Солнечный диск на цепи."
+  },
+  {
+    "name": "щит",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Деревянный щит с железной оковкой."
+  },
+  {
+    "name": "кольчуга",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Кольчужная рубаха."
+  },
+  {
+    "name": "кожаный доспех",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Плотная кожа с заклёпками."
+  },
+  {
+    "name": "длинный меч",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Оружие Брама."
+  },
+  {
+    "name": "метательное копьё",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Короткое копьё для броска."
+  },
+  {
+    "name": "рапира",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Тонкий клинок Тени."
+  },
+  {
+    "name": "короткий лук",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Лук Тени."
+  },
+  {
+    "name": "кинжал",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Кинжал."
+  },
+  {
+    "name": "булава",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Булава Агнессы."
+  },
+  {
+    "name": "лёгкий арбалет",
+    "kind": "flavor",
+    "rule": "items.inventory",
+    "description": "Арбалет Агнессы."
+  }
+]

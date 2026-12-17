@@ -105,3 +105,26 @@ def test_end_turn_enemies_attack_and_reset(store):
 def test_long_rest_blocked_near_enemies(store):
     st = new_state(store, location="cellar")
     assert not engine.rest(st, "long")["ok"]
+
+
+def test_begin_turn_resets_out_of_combat(store):
+    st = new_state(store)  # стартовая локация без врагов
+    st["turn"] = {"number": 3, "actions": 0, "bonus": 0, "attacks_left": 1}
+    assert engine.begin_turn(st)
+    assert st["turn"]["actions"] == 1 and st["turn"]["bonus"] == 1 and st["turn"]["attacks_left"] == 0
+
+
+def test_begin_turn_keeps_actions_in_combat(store):
+    st = new_state(store, location="cellar")  # бодрствующие враги
+    st["turn"] = {"number": 1, "actions": 0, "bonus": 0, "attacks_left": 0}
+    assert not engine.begin_turn(st)
+    assert st["turn"]["actions"] == 0
+
+
+def test_begin_turn_resets_after_last_enemy_killed(store):
+    st = new_state(store, location="cellar")
+    for e in st["world"]["locations"]["cellar"]["enemies"]:
+        e["hp"] = 0
+    st["turn"]["actions"] = 0
+    assert engine.begin_turn(st)
+    assert st["turn"]["actions"] == 1
