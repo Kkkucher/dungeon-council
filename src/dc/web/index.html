@@ -85,6 +85,20 @@
   .uidlg .status { margin-top: 8px; font-size: 12px; color: var(--muted); }
   .uidlg .status.bad { color: var(--bad); }
   [hidden] { display: none !important; }
+  .scene { height: 48vh; min-height: 260px; display: flex; flex-direction: column; border-bottom: 1px solid var(--line);
+    background: var(--panel); }
+  .scene-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+  .scene-bar b { font: 600 15px var(--story-font); white-space: nowrap; }
+  .scene-bar .cap { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scene-bar .sp { flex: 1; }
+  .scene-bar input { font: inherit; font-size: 12px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 5px 8px; width: min(260px, 30vw); }
+  .scene-view { position: relative; flex: 1; display: grid; place-items: center; overflow: hidden; }
+  .scene-view canvas { image-rendering: pixelated; image-rendering: crisp-edges; cursor: crosshair; }
+  .scene-tip { position: absolute; pointer-events: none; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 8px; font-size: 12px; white-space: nowrap; z-index: 2; }
+  .scene-wait { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--panel) 80%, transparent);
+    color: var(--muted); font: italic 14px var(--story-font); }
   .welcome h2 { font: 600 26px var(--story-font); text-transform: none; letter-spacing: 0; color: var(--text); }
 </style>
 </head>
@@ -104,6 +118,14 @@
 <main>
   <aside class="left" id="left"><p class="empty">Создайте кампанию.</p></aside>
   <section class="story">
+    <div class="scene" id="scenebox">
+      <div class="scene-bar"><b id="scene-title">Сцена</b><span class="cap" id="scene-caption"></span><span class="sp"></span>
+        <input id="scene-wish" maxlength="500" placeholder="Пожелания к комнате (необязательно)">
+        <button id="scene-draw" title="Художник заново нарисует комнату">Перерисовать</button></div>
+      <div class="scene-view" id="scene-view"><canvas id="scene"></canvas>
+        <div class="scene-tip" id="scene-tip" hidden></div>
+        <div class="scene-wait" id="scene-wait" hidden>Художник рисует комнату…</div></div>
+    </div>
     <div id="log"><div class="welcome"><h2>Таверна «Пьяный гусь»</h2>
       <p class="sub">Арбитр проверяет каждую заявку по правилам SRD 5.1 и бросает кости через MCP-движок,
         Рассказчик превращает результат в сцену. Кликните по ответу мастера, чтобы увидеть обоснование.</p></div></div>
@@ -124,7 +146,7 @@
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let cid = localStorage.getItem("dc.cid"), turns = [];
+let cid = new URLSearchParams(location.search).get("c") || localStorage.getItem("dc.cid"), turns = [];
 
 async function api(path, opts = {}) {
   const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
@@ -151,7 +173,7 @@ async function loadCampaigns() {
 async function loadCampaign() {
   localStorage.setItem("dc.cid", cid);
   const [c, ui] = await Promise.all([api(`/api/campaigns/${cid}`), api(`/api/campaigns/${cid}/ui`)]);
-  turns = c.turns; lastTurn = null; setLayout(ui.layout);
+  turns = c.turns; lastTurn = null; scene = null; sceneLoc = null; setLayout(ui.layout);
   renderSheet(c.state, c.map, c.background);
   $("#log").innerHTML = turns.length ? "" : `<div class="welcome"><h2>${esc(c.state.location.title)}</h2>
     <p>${esc(c.state.location.description)}</p><p class="sub">${esc(c.background)}</p></div>`;
@@ -235,7 +257,7 @@ function renderPanels() {
 
 function setLayout(l) { layout = l; applyTheme(l.theme); renderPanels(); }
 
-function renderSheet(s, map, bg) { view = {state: s, map, bg: bg ?? view?.bg}; renderPanels(); }
+function renderSheet(s, map, bg) { view = {state: s, map, bg: bg ?? view?.bg}; renderPanels(); ensureScene(); }
 
 function appendTurn(t, i) {
   const log = $("#log");
@@ -305,6 +327,116 @@ $("#uiclose").onclick = () => $("#uidlg").hidden = true;
 $("#uigo").onclick = () => { const d = $("#uidesc").value.trim(); if (d) designUI("POST", {description: d}); };
 $("#uireset").onclick = () => designUI("DELETE");
 $("#uidesc").onkeydown = e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("#uigo").click(); };
+
+// ---------- 2D-сцена: спрайты Kenney Tiny Dungeon (CC0), план рисует агент-Художник ----------
+const SHEET = new Image(); SHEET.src = "/assets/tiny-dungeon.png"; SHEET.onload = () => drawScene();
+let scene = null, sceneLoc = null, sceneBusy = false, sceneScale = 1;
+
+function exitCell(e, sc) {
+  return {n: [e.pos + 1, 0], s: [e.pos + 1, sc.height + 1], w: [0, e.pos + 1], e: [sc.width + 1, e.pos + 1]}[e.side];
+}
+
+function sceneEntities() {
+  if (!scene || !view) return [];
+  const st = view.state, enemies = Object.fromEntries(st.location.enemies.map(e => [e.id, e]));
+  const out = [];
+  scene.exits.forEach(e => { const [gx, gy] = exitCell(e, scene); out.push({type: "exit", gx, gy, tile: e.tile, e,
+    tip: `Выход: ${e.title}`, act: `Иду в локацию «${e.title}»`}); });
+  scene.objects.forEach(o => out.push({type: "object", gx: o.x + 1, gy: o.y + 1, tile: o.tile, tip: o.label,
+    act: `Осматриваю: ${o.label}`}));
+  scene.loot.forEach(l => { if ((st.location.loot[l.item] || 0) > 0) out.push({type: "loot", gx: l.x + 1, gy: l.y + 1,
+    tile: l.tile, tip: `Добыча: ${l.item}`, act: `Подбираю ${l.item}`}); });
+  scene.creatures.forEach(c => {
+    const en = enemies[c.ref], dead = en && en.hp <= 0;
+    const tip = c.kind === "hero" ? `${c.name} (вы)` : en ? `${en.name} · ${en.hp}/${en.hp_max} хитов · КД ${en.ac}${dead ? " · повержен" : ""}${en.conditions.length ? " · " + en.conditions.join(", ") : ""}` : c.name;
+    const act = c.kind === "enemy" ? (dead ? `Обыскиваю тело: ${en.name}` : `Атакую ${en.name}`) : c.kind === "npc" ? `Говорю с ${c.name}` : "";
+    out.push({type: c.kind, gx: c.x + 1, gy: c.y + 1, tile: c.tile, tip, act, en, dead});
+  });
+  return out;
+}
+
+function drawScene() {
+  const cv = $("#scene"), box = $("#scene-view");
+  if (!scene || !SHEET.complete || !SHEET.naturalWidth) { cv.width = cv.height = 0; return; }
+  const gw = scene.width + 2, gh = scene.height + 2, T = 16;
+  const fit = Math.min((box.clientWidth - 16) / (gw * T), (box.clientHeight - 16) / (gh * T));
+  sceneScale = Math.max(1, fit >= 2 ? Math.floor(fit) : fit);
+  cv.width = gw * T; cv.height = gh * T;
+  cv.style.width = `${gw * T * sceneScale}px`; cv.style.height = `${gh * T * sceneScale}px`;
+  const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
+  const tile = (i, gx, gy, a = 1) => { ctx.globalAlpha = a;
+    ctx.drawImage(SHEET, (i % 12) * T, Math.floor(i / 12) * T, T, T, gx * T, gy * T, T, T); ctx.globalAlpha = 1; };
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const wall = x === 0 || y === 0 || x === gw - 1 || y === gh - 1;
+    tile(wall ? scene.wall_tile : scene.floor_tile, x, y);
+    // вариации пола: детерминированный шум по клетке, только декаль под объектами
+    const h = ((x * 73856093) ^ (y * 19349663) ^ scene.width * 83492791) >>> 0;
+    if (!wall && h % 9 === 0) tile(scene.floor === "sand" ? 49 + (h >> 4) % 3 : [12, 24][(h >> 4) % 2], x, y, 0.55);
+  }
+  for (const it of sceneEntities()) {
+    if (it.type === "exit") { tile(scene.floor_tile, it.gx, it.gy); tile(it.tile, it.gx, it.gy); continue; }
+    if (it.type === "loot") { ctx.fillStyle = "rgba(255,210,90,.35)"; ctx.fillRect(it.gx * T + 1, it.gy * T + 1, T - 2, T - 2); }
+    if (it.type === "hero") { ctx.fillStyle = "rgba(127,176,105,.45)"; ctx.beginPath();
+      ctx.ellipse(it.gx * T + 8, it.gy * T + 14, 6, 2.5, 0, 0, 7); ctx.fill(); }
+    tile(it.tile, it.gx, it.gy, it.dead ? 0.35 : 1);
+    if (it.en && !it.dead) {
+      const p = Math.max(0, it.en.hp / it.en.hp_max);
+      ctx.fillStyle = "#000"; ctx.fillRect(it.gx * T + 2, it.gy * T, 12, 2);
+      ctx.fillStyle = p < 0.35 ? "#d1603d" : "#e0533f"; ctx.fillRect(it.gx * T + 2, it.gy * T, Math.ceil(12 * p), 2);
+      if (it.en.conditions.length) { ctx.fillStyle = "#7fa7e0"; ctx.fillRect(it.gx * T + 13, it.gy * T + 3, 2, 2); }
+    }
+    if (it.dead) { ctx.strokeStyle = "#d1603d"; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(it.gx * T + 4, it.gy * T + 4); ctx.lineTo(it.gx * T + 12, it.gy * T + 12);
+      ctx.moveTo(it.gx * T + 12, it.gy * T + 4); ctx.lineTo(it.gx * T + 4, it.gy * T + 12); ctx.stroke(); }
+  }
+}
+
+function sceneHit(ev) {
+  const r = $("#scene").getBoundingClientRect();
+  const gx = Math.floor((ev.clientX - r.left) / (16 * sceneScale)), gy = Math.floor((ev.clientY - r.top) / (16 * sceneScale));
+  const ents = sceneEntities().filter(e => e.gx === gx && e.gy === gy);
+  return {hit: ents[ents.length - 1], x: ev.clientX - $("#scene-view").getBoundingClientRect().left,
+          y: ev.clientY - $("#scene-view").getBoundingClientRect().top};
+}
+
+$("#scene").onmousemove = ev => {
+  const {hit, x, y} = sceneHit(ev), tip = $("#scene-tip");
+  tip.hidden = !hit; if (!hit) return;
+  tip.textContent = hit.tip + (hit.act ? "  · клик — заявка" : "");
+  tip.style.left = `${Math.min(x + 14, $("#scene-view").clientWidth - tip.offsetWidth - 4)}px`; tip.style.top = `${y + 14}px`;
+  $("#scene").style.cursor = hit.act ? "pointer" : "crosshair";
+};
+$("#scene").onmouseleave = () => $("#scene-tip").hidden = true;
+$("#scene").onclick = ev => { const {hit} = sceneHit(ev); if (hit?.act) { $("#action").value = hit.act; $("#action").focus(); } };
+
+function setScene(sc) {
+  scene = sc; sceneLoc = sc?.location ?? null;
+  $("#scene-title").textContent = sc?.title || view?.state.location.title || "Сцена";
+  $("#scene-caption").textContent = sc?.caption || "";
+  drawScene();
+}
+
+async function ensureScene(force = false) {
+  if (!cid || !view || sceneBusy) return;
+  const loc = view.state.location.id;
+  if (!force && sceneLoc === loc && scene) { drawScene(); return; }
+  sceneBusy = true; $("#scene-draw").disabled = true;
+  const forCid = cid;
+  try {
+    let sc = force ? null : (await api(`/api/campaigns/${forCid}/scene`)).scene, err = "";
+    if (!sc) {
+      $("#scene-wait").hidden = false; $("#scene-wait").textContent = "Художник рисует комнату…";
+      const r = await api(`/api/campaigns/${forCid}/scene`, {method: "POST", body: JSON.stringify({wish: force ? $("#scene-wish").value.trim() : ""})});
+      sc = r.scene; err = r.error || "";
+    }
+    if (forCid === cid) { setScene(sc); if (err) $("#scene-caption").textContent = err; }
+  } catch (e) { $("#scene-caption").textContent = e.message; }
+  finally { sceneBusy = false; $("#scene-draw").disabled = false; $("#scene-wait").hidden = true;
+    if (!force && view && sceneLoc !== view.state.location.id && forCid === cid) ensureScene(); }
+}
+$("#scene-draw").onclick = () => ensureScene(true);
+$("#scene-wish").onkeydown = e => { if (e.key === "Enter") ensureScene(true); };
+new ResizeObserver(() => drawScene()).observe($("#scene-view"));
 
 health(); loadCampaigns(); setInterval(health, 15000);
 </script>

@@ -16,6 +16,7 @@ from . import engine, rules
 from .config import ROOT, settings
 from .llm import OllamaChat
 from .orchestrator import Orchestrator
+from .scene_agent import SceneArtist
 from .store import Store
 from .tools_client import EngineTools
 from .ui_agent import MAX_DESCRIPTION_LEN, UIDesigner, default_layout, sanitize_layout
@@ -39,6 +40,7 @@ async def lifespan(app: FastAPI):
     async with EngineTools() as tools:
         app.state.orch = Orchestrator(app.state.store, tools, app.state.llm)
         app.state.ui = UIDesigner(app.state.llm)
+        app.state.artist = SceneArtist(app.state.llm)
         yield
     await app.state.llm.aclose()
 
@@ -56,6 +58,10 @@ class TurnIn(BaseModel):
     mode: Literal["multi", "single"] = "multi"
 
 
+class SceneRequest(BaseModel):
+    wish: str = Field("", max_length=500)
+
+
 class UIRequest(BaseModel):
     description: str = Field(..., min_length=1, max_length=MAX_DESCRIPTION_LEN)
 
@@ -63,6 +69,17 @@ class UIRequest(BaseModel):
 @app.get("/")
 def index() -> FileResponse:
     return FileResponse(WEB / "index.html")
+
+
+ASSETS = {"tiny-dungeon.png": "image/png", "tiny-dungeon-LICENSE.txt": "text/plain; charset=utf-8"}
+
+
+@app.get("/assets/{name}")
+def asset(name: str) -> FileResponse:
+    if name not in ASSETS:
+        raise HTTPException(404, "not found")
+    return FileResponse(WEB / "assets" / name, media_type=ASSETS[name],
+                        headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/health")
@@ -152,3 +169,23 @@ def reset_ui(cid: str) -> dict:
     layout = default_layout()
     app.state.store.add_event(cid, "ui_layout", {"description": "сброс", "layout": layout, "llm": None})
     return {"layout": layout}
+
+
+# ---------- 2D-сцена локации (агент-Художник) ----------
+@app.get("/api/campaigns/{cid}/scene")
+def get_scene(cid: str) -> dict:
+    st = _require(cid)
+    for ev in reversed(app.state.store.events(cid, limit=50, kind="scene")):
+        if ev["payload"]["location"] == st["location"]:
+            return {"scene": ev["payload"]["scene"]}
+    return {"scene": None}
+
+
+@app.post("/api/campaigns/{cid}/scene")
+async def draw_scene(cid: str, body: SceneRequest) -> dict:
+    st = _require(cid)
+    titles = {k: v["title"] for k, v in st["world"]["locations"].items()}
+    res = await app.state.artist.draw(engine.public_state(st), titles, body.wish)
+    app.state.store.add_event(cid, "scene", {"location": st["location"], "wish": body.wish, "scene": res["scene"],
+                                             "tool_calls": res["tool_calls"], "llm": res["llm"]})
+    return res
