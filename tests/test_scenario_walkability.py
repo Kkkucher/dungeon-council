@@ -1,4 +1,8 @@
-"""Сценарии должны быть проходимы: достижимость локаций (с ключами) и добываемость целей."""
+"""Сценарии должны быть проходимы и иметь логический финал.
+
+Проверяется: достижимость всех локаций (запертые двери открываются только найденным ключом),
+валидность выходов и достижимость/добываемость всех стадий квестов (цель сценария).
+"""
 
 from dc import content
 from dc.models import Location, Scenario
@@ -48,22 +52,43 @@ def _problems(sc: Scenario) -> list[str]:
             lock = locs[lid].locked_by
             problems.append(f"{lid}: недостижима" + (f" (заперта на {lock!r})" if lock else ""))
 
-    # 3) предметы-цели квестов (has_item) должны где-то добываться
+    # 3) все предметы, которые вообще можно добыть
     all_items: set[str] = set()
     for loc in locs.values():
         all_items.update(_items_in(loc))
+
+    # 4) квесты — логический финал сценария
+    if not sc.quests:
+        problems.append("нет квестов — нет логического финала")
     for qid, quest in sc.quests.items():
+        if not quest.stages:
+            problems.append(f"квест {qid}: нет стадий")
+            continue
+        flags_set: set[str] = set()
         for stage in quest.stages:
             trig = stage.trigger or {}
-            if trig.get("type") == "has_item":
+            t = trig.get("type")
+            if t == "has_item":
                 item = trig.get("item")
                 if item and item not in all_items:
                     problems.append(f"квест {qid}/{stage.id}: предмет {item!r} не добывается")
+            elif t == "at_location":
+                target = trig.get("location")
+                if target not in locs:
+                    problems.append(f"квест {qid}/{stage.id}: локация {target!r} не существует")
+                elif target not in reachable:
+                    problems.append(f"квест {qid}/{stage.id}: локация {target!r} недостижима")
+            elif t == "has_flag":
+                flag = trig.get("flag")
+                if flag and flag not in flags_set:
+                    problems.append(f"квест {qid}/{stage.id}: флаг {flag!r} не ставится предыдущей стадией")
+            if stage.set_flag:
+                flags_set.add(stage.set_flag)
 
     return problems
 
 
-def test_all_scenarios_are_walkable():
+def test_all_scenarios_have_walkable_finale():
     failures = []
     for sc in content.scenarios().values():
         for p in _problems(sc):
