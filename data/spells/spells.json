@@ -81,5 +81,143 @@
     "damage": "4d6",
     "type": "излучением",
     "notes": "Дальнобойная атака заклинанием; преимущество следующей атаки в MVP не отслеживается."
+  },
+  {
+    "name": "электрический разряд",
+    "level": 0,
+    "kind": "attack",
+    "rule": "spells.shocking-grasp",
+    "damage": "1d8",
+    "type": "электричество",
+    "notes": "Заговор, касание: дальнобойная атака заклинанием."
+  },
+  {
+    "name": "кислотный всплеск",
+    "level": 0,
+    "kind": "save",
+    "rule": "spells.acid-splash",
+    "damage": "1d6",
+    "type": "кислота",
+    "save_ability": "dex",
+    "notes": "Заговор: цель делает спасбросок Ловкости, при успехе урона нет."
+  },
+  {
+    "name": "ядовитые брызги",
+    "level": 0,
+    "kind": "save",
+    "rule": "spells.poison-spray",
+    "damage": "1d12",
+    "type": "яд",
+    "save_ability": "con",
+    "notes": "Заговор: спасбросок Телосложения, при успехе урона нет."
+  },
+  {
+    "name": "ледяное прикосновение",
+    "level": 0,
+    "kind": "attack",
+    "rule": "spells.chill-touch",
+    "damage": "1d8",
+    "type": "некротический",
+    "notes": "Заговор, дальнобойная атака заклинанием."
+  },
+  {
+    "name": "мистический заряд",
+    "level": 0,
+    "kind": "attack",
+    "rule": "spells.eldritch-blast",
+    "damage": "1d10",
+    "type": "силовое поле",
+    "notes": "Заговор чернокнижника, дальнобойная атака заклинанием."
+  },
+  {
+    "name": "сотворение пламени",
+    "level": 0,
+    "kind": "attack",
+    "rule": "spells.produce-flame",
+    "damage": "1d8",
+    "type": "огонь",
+    "notes": "Заговор друида, дальнобойная атака заклинанием."
+  },
+  {
+    "name": "огненные ладони",
+    "level": 1,
+    "kind": "area",
+    "rule": "spells.burning-hands",
+    "damage": "3d6",
+    "type": "огонь",
+    "notes": "Конус огня 15 футов, спасбросок Ловкости; область в MVP упрощена."
+  },
+  {
+    "name": "громовая волна",
+    "level": 1,
+    "kind": "area",
+    "rule": "spells.thunderwave",
+    "damage": "2d8",
+    "type": "гром",
+    "notes": "Волна отбрасывает врагов; область в MVP упрощена."
+  },
+  {
+    "name": "нанесение ран",
+    "level": 1,
+    "kind": "attack",
+    "rule": "spells.inflict-wounds",
+    "damage": "3d10",
+    "type": "некротический",
+    "notes": "Касание, атака заклинанием: сильный урон вблизи."
+  },
+  {
+    "name": "хроматический шар",
+    "level": 1,
+    "kind": "attack",
+    "rule": "spells.chromatic-orb",
+    "damage": "3d8",
+    "type": "огонь",
+    "notes": "Дальнобойная атака заклинанием; в MVP тип урона фиксирован (огонь)."
+  },
+  {
+    "name": "ведьмин снаряд",
+    "level": 1,
+    "kind": "attack",
+    "rule": "spells.witch-bolt",
+    "damage": "1d12",
+    "type": "электричество",
+    "notes": "Дальнобойная атака заклинанием; повторный урон по концентрации не отслеживается."
+  },
+  {
+    "name": "палящий луч",
+    "level": 2,
+    "kind": "attack",
+    "rule": "spells.scorching-ray",
+    "damage": "2d6",
+    "type": "огонь",
+    "notes": "Три луча, каждый — отдельная атака; в MVP одна атака 2d6."
+  },
+  {
+    "name": "духовное оружие",
+    "level": 2,
+    "kind": "attack",
+    "rule": "spells.spiritual-weapon",
+    "damage": "1d8",
+    "type": "силовое поле",
+    "bonus_action": true,
+    "notes": "Бонусное действие: парящее оружие бьёт рядом с заклинателем."
+  },
+  {
+    "name": "лунный луч",
+    "level": 2,
+    "kind": "area",
+    "rule": "spells.moonbeam",
+    "damage": "2d10",
+    "type": "излучение",
+    "notes": "Луч луны по области; в MVP область упрощена."
+  },
+  {
+    "name": "молния",
+    "level": 3,
+    "kind": "area",
+    "rule": "spells.lightning-bolt",
+    "damage": "8d6",
+    "type": "электричество",
+    "notes": "Линия молнии 100 футов, спасбросок Ловкости; область в MVP упрощена."
   }
 ]
