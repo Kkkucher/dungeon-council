@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -13,7 +14,7 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -147,9 +148,32 @@ class NewHero(BaseModel):
 
 
 # ---------- служебное ----------
+_STATIC_REF = re.compile(r'(/static/[\w./-]+\.(?:css|js))(?=")')
+
+
 @app.get("/")
-def index() -> FileResponse:
-    return FileResponse(WEB / "index.html")
+def index() -> HTMLResponse:
+    """index.html с версией у каждого CSS/JS: после выкатки браузер не возьмёт старый файл из кэша."""
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+
+    def versioned(m: re.Match[str]) -> str:
+        path = WEB / m.group(1).removeprefix("/static/")
+        try:
+            return f"{m.group(1)}?v={int(path.stat().st_mtime)}"
+        except OSError:
+            return m.group(1)
+
+    return HTMLResponse(_STATIC_REF.sub(versioned, html), headers={"Cache-Control": "no-cache"})
+
+
+@app.middleware("http")
+async def revalidate_static(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        # с ?v= файл неизменяем; без версии — браузер обязан перепроверить (ETag), а не брать старый из кэша
+        response.headers["Cache-Control"] = ("public, max-age=31536000, immutable" if "v" in request.query_params
+                                             else "no-cache")
+    return response
 
 
 ASSETS = {"tiny-dungeon.png": "image/png", "tiny-dungeon-LICENSE.txt": "text/plain; charset=utf-8"}
