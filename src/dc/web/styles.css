@@ -213,6 +213,14 @@ button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2
 .campaign-row .time { margin-left: auto; color: var(--faint); font-size: 10px; white-space: nowrap; }
 .worldgen textarea { width: 100%; margin: 10px 0; min-height: 88px; resize: vertical; }
 .worldgen .button { margin-bottom: 8px; }
+.custom-story {
+  margin-top: 30px; background: var(--surface); border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent); border-radius: var(--radius); padding: 20px 22px 18px;
+}
+.custom-story .section-label { margin: 0 0 12px; border-top: 0; padding-top: 0; }
+.custom-story-head p { color: var(--ink-2); font-size: 13px; line-height: 1.55; max-width: 66ch; margin-bottom: 12px; }
+.custom-story textarea { width: 100%; min-height: 88px; resize: vertical; }
+.custom-story-actions { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
 .manifesto ol { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: m; display: flex; flex-direction: column; gap: 10px; }
 .manifesto li { counter-increment: m; position: relative; padding-left: 24px; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .manifesto li::before { content: counter(m, decimal-leading-zero); position: absolute; left: 0; top: 1px; font: 10px var(--mono); color: var(--accent); }

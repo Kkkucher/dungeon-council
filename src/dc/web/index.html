@@ -41,8 +41,20 @@
       <div id="hero-grid" class="hero-grid" role="listbox" aria-label="Герои"></div>
       <button class="button button-outline new-hero-btn" id="new-hero-btn" type="button">+ Создать своего героя</button>
 
-      <div class="section-label"><span>02</span><h2>Что происходит</h2><i></i><small>сложность считается под выбранного героя</small></div>
+      <div class="section-label"><span>02</span><h2>Что происходит</h2><i></i><small>готовый сюжет или свой собственный</small></div>
       <div id="scenario-grid" class="scenario-list"></div>
+
+      <section class="custom-story">
+        <div class="custom-story-head">
+          <div class="section-label"><span>03</span><h2>Своя история</h2><i></i><small>опиши завязку — ИИ придумает сюжет и концовку</small></div>
+          <p>Опиши место и завязку в пару строк. Генератор придумает начало, сюжет и логический финал: локации, враги, NPC и карту мира.</p>
+        </div>
+        <textarea id="brief" rows="3" maxlength="2000" placeholder="Затопленная шахта под портом. Культисты ищут реликвию в затопленном штреке…"></textarea>
+        <div class="custom-story-actions">
+          <button class="button button-primary button-large" id="generate-btn" type="button">Сгенерировать свою историю</button>
+          <span id="gen-note" class="micro"></span>
+        </div>
+      </section>
 
       <div class="start-cta">
         <button class="button button-primary button-large" id="start-btn" type="button" disabled>Войти в историю</button>
@@ -54,14 +66,6 @@
       <section class="aside-block">
         <div class="aside-head"><h2>Продолжить</h2><span id="campaign-count" class="muted"></span></div>
         <div id="continue-list" class="continue-list"></div>
-      </section>
-
-      <section class="aside-block worldgen">
-        <div class="aside-head"><h2>Свой мир</h2><span class="badge">Дамир</span></div>
-        <p class="muted">Опишите место и завязку. Генератор соберёт комнаты, врагов и добычу — облако или шаблон, если ключа нет.</p>
-        <textarea id="brief" rows="4" maxlength="2000" placeholder="Затопленная шахта под портом. Культисты ищут реликвию в затопленном штреке…"></textarea>
-        <button class="button button-outline button-full" id="generate-btn" type="button">Сгенерировать мир</button>
-        <p id="gen-note" class="micro"></p>
       </section>
 
       <section class="aside-block manifesto">
