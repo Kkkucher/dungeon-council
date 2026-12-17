@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from . import engine, rules
 from .config import ROOT, settings
-from .llm import OllamaChat
+from .llm import make_llm
 from .orchestrator import Orchestrator
 from .scene_agent import SceneArtist
 from .store import Store
@@ -36,7 +36,7 @@ WEB = Path(__file__).parent / "web"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.store = Store()
-    app.state.llm = OllamaChat()
+    app.state.llm = make_llm()
     async with EngineTools() as tools:
         app.state.orch = Orchestrator(app.state.store, tools, app.state.llm)
         app.state.ui = UIDesigner(app.state.llm)
@@ -84,6 +84,10 @@ def asset(name: str) -> FileResponse:
 
 @app.get("/api/health")
 async def health() -> dict:
+    cloud = [n for n in app.state.llm.names if n != "ollama"]
+    if cloud:
+        return {"ok": True, "ollama": "ollama" in app.state.llm.names, "narrator": True, "arbiter": True,
+                "providers": app.state.llm.names}
     try:
         async with httpx.AsyncClient(timeout=3) as c:
             tags = (await c.get(f"{settings.ollama_url}/api/tags")).json()

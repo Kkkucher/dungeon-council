@@ -40,6 +40,8 @@ class Settings:
     db_path: Path = ROOT / os.getenv("DC_DB_PATH", "var/dc.sqlite3")
     seed: str = os.getenv("DC_SEED", "")
     max_tool_rounds: int = int(os.getenv("DC_MAX_TOOL_ROUNDS", "6"))
+    # Порядок провайдеров LLM: "ollama" (по умолчанию) или, например, "gemini,groq,ollama"
+    llm_chain: str = os.getenv("DC_LLM_CHAIN", "ollama")
     llm_timeout: float = float(os.getenv("DC_LLM_TIMEOUT", "300"))
 
 

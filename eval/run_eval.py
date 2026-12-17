@@ -27,7 +27,7 @@ os.environ["DC_DB_PATH"] = "var/eval.sqlite3"
 sys.path.insert(0, str(ROOT / "src"))
 
 from dc import engine
-from dc.llm import OllamaChat
+from dc.llm import make_llm
 from dc.orchestrator import Orchestrator
 from dc.store import Store
 from dc.tools_client import EngineTools
@@ -95,7 +95,7 @@ async def run(modes: list[str], only: set[str] | None, out: Path) -> dict:
     db = ROOT / "var/eval.sqlite3"
     db.unlink(missing_ok=True)
     store = Store(db)
-    llm = OllamaChat()
+    llm = make_llm()
     results: list[dict] = []
     async with EngineTools() as tools:
         orch = Orchestrator(store, tools, llm)

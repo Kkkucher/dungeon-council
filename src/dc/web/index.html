@@ -157,6 +157,7 @@ async function api(path, opts = {}) {
 async function health() {
   try {
     const h = await api("/api/health");
+    if (h.providers) { $("#health").innerHTML = `LLM <b>●</b> ${esc(h.providers.join(" → "))}`; return; }
     $("#health").innerHTML = h.ollama ? `Ollama <b class="${h.narrator ? "" : "bad"}">${h.narrator ? "●" : "модель не найдена"}</b>`
       : `Ollama <b class="bad">не запущена</b>`;
   } catch { $("#health").textContent = "API недоступен"; }
