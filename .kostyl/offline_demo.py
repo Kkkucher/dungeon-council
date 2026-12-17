@@ -46,7 +46,8 @@ class DemoGameMaster:
                 return e["id"]
         return ""
 
-    async def turn(self, cid: str, action: str, mode: str = "multi", on_event=None) -> dict[str, Any]:
+    async def turn(self, cid: str, action: str, mode: str = "multi", on_event=None,
+                   confirm: bool = True) -> dict[str, Any]:
         t0 = time.perf_counter()
         trace_id = uuid.uuid4().hex[:10]
         emit = (lambda **ev: on_event(ev)) if on_event else (lambda **ev: None)

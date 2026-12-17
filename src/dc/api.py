@@ -239,7 +239,7 @@ async def turn(cid: str, body: TurnIn, request: Request):
     if not stream:
         async with lock:
             try:
-                return await gm.turn(cid, body.action, body.mode)
+                return await gm.turn(cid, body.action, body.mode, confirm=False)
             except Exception as e:
                 log.exception("turn_failed")
                 raise HTTPException(503, f"мастер недоступен: {e}")
@@ -252,7 +252,7 @@ async def turn(cid: str, body: TurnIn, request: Request):
             loop.call_soon_threadsafe(q.put_nowait, ev)
 
         async with lock:
-            task = asyncio.create_task(gm.turn(cid, body.action, body.mode, on_event=emit))
+            task = asyncio.create_task(gm.turn(cid, body.action, body.mode, on_event=emit, confirm=False))
             last = time.time()
             try:
                 while True:
@@ -281,6 +281,27 @@ async def turn(cid: str, body: TurnIn, request: Request):
     return StreamingResponse(gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no",
                                       "Connection": "keep-alive"})
+
+
+@app.post("/api/campaigns/{cid}/turn/{pending_id}/confirm")
+def confirm_turn(cid: str, pending_id: str) -> dict:
+    try:
+        app.state.store.load(cid)
+    except KeyError:
+        raise HTTPException(404, "campaign not found")
+    res = app.state.gm.confirm_turn(pending_id)
+    if not res.get("ok", True):
+        raise HTTPException(404, res.get("message", "подтверждение не найдено"))
+    return res
+
+
+@app.post("/api/campaigns/{cid}/turn/{pending_id}/discard")
+def discard_turn(cid: str, pending_id: str) -> dict:
+    try:
+        app.state.store.load(cid)
+    except KeyError:
+        raise HTTPException(404, "campaign not found")
+    return {"discarded": app.state.gm.discard_turn(pending_id)}
 
 
 @app.post("/api/worlds/preview")

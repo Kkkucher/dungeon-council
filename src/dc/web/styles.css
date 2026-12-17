@@ -572,3 +572,7 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; box-sh
 .toast { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 9px 13px; font-size: 12px; color: var(--ink-2); box-shadow: var(--shadow); animation: toastin .18s ease; }
 .toast.bad { border-left-color: var(--danger); color: var(--danger); }
 @keyframes toastin { from { opacity: 0; transform: translateY(6px); } }
+/* --- подтверждение хода --- */
+.pending-banner { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 8px; }
+.pending-actions { display: flex; gap: 10px; margin-top: 10px; }

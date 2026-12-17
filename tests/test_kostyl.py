@@ -217,3 +217,56 @@ async def test_turn_rolls_back_state_on_llm_error(tmp_path):
     after = store.load(cid)
     assert res["verdict"] == "error"
     assert after == before
+
+
+# ---------- подтверждения (значимые действия + память) ----------
+
+class _ScriptedLLM:
+    """Арбитр → вызов move, затем вердикт; Рассказчик → проза."""
+
+    def __init__(self):
+        self.responses = [
+            {"role": "assistant", "content": "",
+             "tool_calls": [{"function": {"name": "move", "arguments": {"location_id": "cellar"}}}]},
+            {"role": "assistant", "content": json.dumps(
+                {"verdict": "allowed", "rationale": "переход", "rule_ids": ["movement.locations"], "facts": []})},
+            {"role": "assistant", "content": "Ты спускаешься в погреб."},
+        ]
+        self.i = 0
+
+    async def chat(self, *args, **kwargs):
+        r = self.responses[min(self.i, len(self.responses) - 1)]
+        self.i += 1
+        return r
+
+
+def _confirm_orch(store, tools):
+    return load_object(".kostyl/game_master.py:Orchestrator")(store, tools, _ScriptedLLM())
+
+
+async def test_turn_requires_confirmation_then_confirm_commits(tmp_path):
+    store = Store(tmp_path / "confirm.sqlite3")
+    mcp_server._store = store
+    cid = store.create_campaign("c", hero_id="bram", scenario_id="missing_sister")
+    async with EngineTools(in_memory=True) as tools:
+        orch = _confirm_orch(store, tools)
+        res = await orch.turn(cid, "иду в погреб", "multi", confirm=False)
+        assert res.get("requires_confirm") is True
+        assert res.get("pending_id")
+        assert store.load(cid)["location"] == "hall"  # состояние откачено, не применено
+
+        out = orch.confirm_turn(res["pending_id"])
+        assert out.get("confirmed") is True
+        assert store.load(cid)["location"] == "cellar"  # подтверждено и применено
+
+
+async def test_turn_discard_leaves_state_unchanged(tmp_path):
+    store = Store(tmp_path / "discard.sqlite3")
+    mcp_server._store = store
+    cid = store.create_campaign("c", hero_id="bram", scenario_id="missing_sister")
+    async with EngineTools(in_memory=True) as tools:
+        orch = _confirm_orch(store, tools)
+        res = await orch.turn(cid, "иду в погреб", "multi", confirm=False)
+        assert store.load(cid)["location"] == "hall"
+        assert orch.discard_turn(res["pending_id"]) is True
+        assert store.load(cid)["location"] == "hall"  # отменено, ничего не изменилось

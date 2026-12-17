@@ -34,8 +34,19 @@ class GameMaster:
     async def health(self) -> dict:
         return await self.impl.health()
 
-    async def turn(self, campaign_id: str, action: str, mode: str = "multi", on_event=None) -> dict:
+    async def turn(self, campaign_id: str, action: str, mode: str = "multi", on_event=None,
+                   confirm: bool = True) -> dict:
+        if hasattr(self.impl, "confirm_turn"):
+            return await self.impl.turn(campaign_id, action, mode, on_event, confirm=confirm)
         return await self.impl.turn(campaign_id, action, mode, on_event)
+
+    def confirm_turn(self, pending_id: str, on_event=None) -> dict:
+        fn = getattr(self.impl, "confirm_turn", None)
+        return fn(pending_id, on_event) if fn else {"ok": False, "message": "офлайн-демо: подтверждений нет"}
+
+    def discard_turn(self, pending_id: str) -> bool:
+        fn = getattr(self.impl, "discard_turn", None)
+        return fn(pending_id) if fn else False
 
     async def aclose(self) -> None:
         closer = getattr(self.impl, "aclose", None)

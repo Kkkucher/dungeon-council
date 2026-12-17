@@ -549,12 +549,60 @@
     else if (ev.type === 'done') { finalizeTurn(loading, ev.turn); }
   }
   function finalizeTurn(loading, turn) {
+    if (turn.requires_confirm) {
+      S.pendingTurn = {pending_id: turn.pending_id, turn: turn};
+      S.campaign.state = turn.state;
+      renderSheet(); renderScene(); renderHeader();
+      var card = loading.card;
+      card.classList.remove('processing');
+      card.innerHTML =
+        '<div class="pending-banner">⚑ Требуется подтверждение</div>' +
+        '<div class="msg gm">' + esc(turn.narration) + '</div>' +
+        '<div class="pending-actions">' +
+        '<button type="button" class="button button-primary" id="confirm-btn">Подтвердить</button>' +
+        '<button type="button" class="button button-outline" id="discard-btn">Отмена</button></div>';
+      $('#confirm-btn').addEventListener('click', confirmTurn);
+      $('#discard-btn').addEventListener('click', discardTurn);
+      scrollBottom();
+      return;
+    }
     if (loading && loading.card) { loading.card.remove(); }
     S.campaign.state = turn.state;
     S.turns.push(turn); S.selectedTurn = turn; S.lastError = null;
     renderFeed(); renderSheet(); renderScene(); renderHeader(); renderWhy(turn); renderQuick();
     if (S.tab === 'journal') { refreshJournal(); }
     scrollBottom(); loadCampaigns();
+  }
+
+  async function confirmTurn() {
+    var p = S.pendingTurn;
+    if (!p || !S.campaign) { return; }
+    var btn = $('#confirm-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Применяю…'; }
+    try {
+      var turn = await api('/api/campaigns/' + encodeURIComponent(S.campaign.id) +
+        '/turn/' + encodeURIComponent(p.pending_id) + '/confirm', {method: 'POST', body: '{}'});
+      S.pendingTurn = null;
+      S.campaign.state = turn.state;
+      S.turns.push(turn); S.selectedTurn = turn; S.lastError = null;
+      renderFeed(); renderSheet(); renderScene(); renderHeader(); renderWhy(turn); renderQuick();
+      if (S.tab === 'journal') { refreshJournal(); }
+      scrollBottom(); loadCampaigns();
+    } catch (e) { toast('Не удалось подтвердить: ' + e.message, 'bad'); }
+  }
+
+  async function discardTurn() {
+    var p = S.pendingTurn;
+    if (!p || !S.campaign) { return; }
+    try {
+      await api('/api/campaigns/' + encodeURIComponent(S.campaign.id) +
+        '/turn/' + encodeURIComponent(p.pending_id) + '/discard', {method: 'POST', body: '{}'});
+      S.pendingTurn = null;
+      var c = await api('/api/campaigns/' + encodeURIComponent(S.campaign.id));
+      S.campaign.state = c.state;
+      renderFeed(); renderSheet(); renderScene(); renderHeader();
+      loadCampaigns();
+      scrollBottom();
+    } catch (e) { toast('Не удалось отменить: ' + e.message, 'bad'); }
   }
 
   /* ---------- вкладки ---------- */

@@ -30,10 +30,15 @@ log = logging.getLogger("dc.turn")
 CHRONICLE_KEEP_RECENT = 6      # сколько последних ходов остаётся в краткосрочной памяти
 CHRONICLE_MAX_FACTS = 16       # предел фактов летописи, чтобы не раздувать контекст
 
+# Инструменты, реально меняющие состояние (значимые действия требуют подтверждения).
+MUTATING_TOOLS = {"attack", "cast_spell", "use_item", "use_feature", "loot", "drop_item", "move", "rest",
+                  "end_turn", "grant_item", "gm_heal", "gm_damage"}
+
 
 class Orchestrator:
     def __init__(self, store: Store, tools: EngineTools, llm: OllamaChat):
         self.store, self.tools, self.llm = store, tools, llm
+        self._pending: dict[str, dict[str, Any]] = {}  # pending_id -> {cid, state, result}
 
     # ---------- сервис ----------
     def describe(self) -> dict[str, Any]:
@@ -158,7 +163,7 @@ class Orchestrator:
 
     # ---------- ход ----------
     async def turn(self, cid: str, action: str, mode: str = "multi",
-                   on_event: EventSink | None = None) -> dict[str, Any]:
+                   on_event: EventSink | None = None, confirm: bool = True) -> dict[str, Any]:
         trace_id = uuid.uuid4().hex[:10]
         t0 = time.perf_counter()
         snapshot = self.store.load(cid)  # снимок до хода: откат, если ход не применится
@@ -262,15 +267,50 @@ class Orchestrator:
             "latency_s": round(time.perf_counter() - t0, 2),
             "error": error, "partial": partial,
         }
+        full_state = self.store.load(cid)  # полное состояние после хода (до отката)
+        significant = any(
+            s.get("tool") in MUTATING_TOOLS and isinstance(s.get("result"), dict) and s["result"].get("ok")
+            for s in result["tool_calls"]
+        )
         if narration:
             self._emit(on_event, type="narration", text=narration)
-        self.store.add_event(cid, "turn", {k: result[k] for k in (
-            "trace_id", "mode", "action", "narration", "verdict", "rationale", "facts", "rules", "tool_calls",
-            "llm_calls", "latency_s")})
         self._emit(on_event, type="state", state=result["state"])
-        self._emit(on_event, type="done", turn=result)
+        if confirm or not significant:
+            self._commit(cid, result, on_event)
+        else:
+            # значимое действие и запись в память — только после согласия пользователя
+            self.store.save(cid, snapshot)
+            pid = uuid.uuid4().hex[:10]
+            self._pending[pid] = {"cid": cid, "state": full_state, "result": result}
+            result["pending_id"] = pid
+            result["requires_confirm"] = True
+            self._emit(on_event, type="done", turn=result, pending_id=pid, requires_confirm=True)
         log.info("turn %s", json.dumps({"trace_id": trace_id, "cid": cid, "mode": mode,
                                          "verdict": result["verdict"], "tools": [s["tool"] for s in
                                                                                  result["tool_calls"]],
-                                         "latency_s": result["latency_s"]}, ensure_ascii=False))
+                                         "latency_s": result["latency_s"],
+                                         "requires_confirm": result.get("requires_confirm", False)},
+                                        ensure_ascii=False))
         return result
+
+    def _commit(self, cid: str, result: dict[str, Any], on_event: EventSink | None) -> None:
+        self.store.add_event(cid, "turn", {k: result[k] for k in (
+            "trace_id", "mode", "action", "narration", "verdict", "rationale", "facts", "rules", "tool_calls",
+            "llm_calls", "latency_s")})
+        self._emit(on_event, type="done", turn=result)
+
+    def confirm_turn(self, pending_id: str, on_event: EventSink | None = None) -> dict[str, Any]:
+        """Подтвердить отложенный ход: состояние и журнал фиксируются, летопись — тоже."""
+        p = self._pending.pop(pending_id, None)
+        if p is None:
+            return {"ok": False, "message": "подтверждение не найдено или уже обработано"}
+        cid = p["cid"]
+        result = p["result"]
+        self.store.save(cid, p["state"])
+        self._commit(cid, result, on_event)
+        result["confirmed"] = True
+        return result
+
+    def discard_turn(self, pending_id: str) -> bool:
+        """Отклонить отложенный ход: состояние не менялось, отменяем."""
+        return self._pending.pop(pending_id, None) is not None
