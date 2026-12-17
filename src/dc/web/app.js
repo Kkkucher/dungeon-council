@@ -590,7 +590,7 @@
     if (S.busy || !S.campaign) { return; }
     var action = (retry || $('#action').value || '').trim();
     if (!action) { $('#action').focus(); return; }
-    var remember = action.match(/^\s*(?:запомни(?:те)?|запомнить)\b[\s,:\u2014-]*(.+)$/i);
+    var remember = action.match(/^\s*(?:запомни(?:те)?|запомнить)(?=[\s,:\u2014-])[\s,:\u2014-]*(.+)$/i); // \b в JS не видит кириллицу
     if (remember) { $('#action').value = ''; await proposeMemory(remember[1]); return; }
     S.busy = true; S.lastError = null;
     $('#action').value = '';
