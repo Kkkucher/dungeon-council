@@ -110,6 +110,9 @@
         <div class="menu-pop">
           <button type="button" data-menu="map">Открыть карту</button>
           <button type="button" data-menu="design">Оформление</button>
+          <button type="button" data-layout="sheet">Свернуть / показать лист</button>
+          <button type="button" data-layout="swap">Поменять стороны</button>
+          <button type="button" data-layout="reset">Сбросить раскладку</button>
           <button type="button" data-menu="profile">Профиль</button>
           <button type="button" data-menu="help">Справка</button>
           <button type="button" data-menu="new">Новая кампания</button>
@@ -122,9 +125,9 @@
   <main class="game-layout">
     <aside id="sheet" class="sheet" aria-label="Лист персонажа"></aside>
 
-    <section class="story" aria-label="История">
+    <div class="gutter" data-gutter="sheet" title="Потяни — ширина, двойной клик — свернуть"></div>
+    <section class="story" aria-label="Комната">
       <div class="room" id="room"></div>
-      <div class="feed" id="feed"></div>
       <div class="composer-wrap">
         <div class="quick" id="quick"></div>
         <div class="composer-row">
@@ -137,19 +140,24 @@
       </div>
     </section>
 
-    <aside class="inspector" aria-label="Обоснование и сцена">
-      <button type="button" class="mobile-close button button-outline" data-close="inspector">Закрыть панель</button>
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab active" data-tab="why" role="tab" aria-selected="true">Обоснование</button>
-        <button type="button" class="tab" data-tab="scene" role="tab" aria-selected="false">Сцена</button>
-        <button type="button" class="tab" data-tab="journal" role="tab" aria-selected="false">Журнал</button>
-        <button type="button" class="tab" data-tab="memory" role="tab" aria-selected="false">Память</button>
+    <div class="gutter" data-gutter="side" title="Потяни — ширина, двойной клик — свернуть"></div>
+    <aside class="side" aria-label="История и обоснование">
+      <div class="inspector" aria-label="Обоснование и сцена">
+        <button type="button" class="mobile-close button button-outline" data-close="inspector">Закрыть панель</button>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-tab="chat" role="tab" aria-selected="true">Чат</button>
+          <button type="button" class="tab" data-tab="why" role="tab" aria-selected="false">Обоснование</button>
+          <button type="button" class="tab" data-tab="scene" role="tab" aria-selected="false">Сцена</button>
+          <button type="button" class="tab" data-tab="journal" role="tab" aria-selected="false">Журнал</button>
+          <button type="button" class="tab" data-tab="memory" role="tab" aria-selected="false">Память</button>
       </div>
-      <div class="tab-panes">
-        <div id="tab-why" class="tab-pane active" data-pane="why" role="tabpanel"></div>
-        <div id="tab-scene" class="tab-pane" data-pane="scene" role="tabpanel"></div>
-        <div id="tab-journal" class="tab-pane" data-pane="journal" role="tabpanel"></div>
-        <div id="tab-memory" class="tab-pane" data-pane="memory" role="tabpanel"></div>
+        <div class="tab-panes">
+          <div id="tab-chat" class="tab-pane active" data-pane="chat" role="tabpanel"><div class="feed" id="feed"></div></div>
+          <div id="tab-why" class="tab-pane" data-pane="why" role="tabpanel"></div>
+          <div id="tab-scene" class="tab-pane" data-pane="scene" role="tabpanel"></div>
+          <div id="tab-journal" class="tab-pane" data-pane="journal" role="tabpanel"></div>
+          <div id="tab-memory" class="tab-pane" data-pane="memory" role="tabpanel"></div>
+      </div>
       </div>
     </aside>
   </main>
@@ -209,6 +217,7 @@
 
 <script src="/static/map.js" defer></script>
 <script src="/static/room.js" defer></script>
+<script src="/static/layout.js" defer></script>
 <script src="/static/panels.js" defer></script>
 <script src="/static/app.js" defer></script>
 </body>

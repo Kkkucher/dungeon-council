@@ -90,3 +90,17 @@ def extract_json(text: str) -> dict[str, Any] | None:
     except json.JSONDecodeError:
         return None
 
+
+class OllamaEmbedder:
+    """Локальные эмбеддинги через Ollama /api/embed (по умолчанию bge-m3) — для RAG по спрайтам."""
+
+    def __init__(self, model: str | None = None, base_url: str | None = None):
+        self.model = model or settings.embed_model
+        self.name = f"ollama-{self.model}"
+        self.base_url = (base_url or settings.ollama_url).rstrip("/")
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        async with httpx.AsyncClient(timeout=60) as c:
+            r = await c.post(f"{self.base_url}/api/embed", json={"model": self.model, "input": texts})
+            r.raise_for_status()
+            return r.json()["embeddings"]

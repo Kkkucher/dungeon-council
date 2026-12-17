@@ -6,7 +6,7 @@
   var S = {
     catalog: null, health: null, campaigns: [], hero: null, scenario: null,
     campaign: null, turns: [], selectedTurn: null, journal: [],
-    mode: 'multi', tab: 'why', busy: false, lastError: null, layout: null
+    mode: 'multi', tab: 'chat', busy: false, lastError: null, layout: null
   };
   DC.state = S;
 
@@ -1056,7 +1056,7 @@
       var why = e.target.closest('[data-why]');
       if (why) {
         var i = Number(why.getAttribute('data-why'));
-        if (!isNaN(i) && S.turns[i]) { S.selectedTurn = S.turns[i]; renderFeed(); renderWhy(S.selectedTurn); setTab('why'); }
+        if (!isNaN(i) && S.turns[i]) { S.selectedTurn = S.turns[i]; renderFeed(); renderWhy(S.selectedTurn); } // чат остаётся открытым; обоснование — во вкладке
         return;
       }
       var card = e.target.closest('.exchange[data-why]');

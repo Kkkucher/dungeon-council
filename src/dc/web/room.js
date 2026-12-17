@@ -79,7 +79,9 @@
       out.push({type: 'exit', gx: p[0], gy: p[1], tile: e.tile, tip: 'Выход: ' + e.title, act: 'Иду в локацию «' + e.title + '»'});
     });
     sc.objects.forEach(function (o) {
-      out.push({type: 'object', gx: o.x + 1, gy: o.y + 1, tile: o.tile, tip: o.label, act: 'Осматриваю: ' + o.label});
+      var t = o.tiles || [[o.tile]];
+      out.push({type: 'object', gx: o.x + 1, gy: o.y + 1, tile: o.tile, tiles: t, w: t[0].length, h: t.length,
+        tip: o.label, act: 'Осматриваю: ' + o.label});
     });
     sc.loot.forEach(function (l) {
       if ((loc.loot || {})[l.item] > 0) {
@@ -120,12 +122,34 @@
     }
   }
 
-  /* Нарисовать сцену в canvas размером (w+2)×(h+2) тайлов. hud — полоски хитов/крестики (для большой комнаты). */
+  var DIRS = {n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0]};
+  var MARGIN = 2; // тайлов вокруг комнаты под коридоры выходов (только в большой комнате)
+
+  /* Нарисовать сцену в canvas. hud — большая комната: полоски хитов, крестики, коридоры выходов с подписями. */
   function paintScene(cv, sc, loc, hud) {
+    var off = hud ? MARGIN : 0;
     var gw = sc.width + 2, gh = sc.height + 2;
-    cv.width = gw * T; cv.height = gh * T;
+    cv.width = (gw + 2 * off) * T; cv.height = (gh + 2 * off) * T;
     var ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
     var tile = tiles(ctx);
+    var labels = [];
+    if (off) {
+      var c = campaign(), world = c && c.world ? c.world.locations || {} : {};
+      ctx.save(); ctx.translate(off * T, off * T);
+      sc.exits.forEach(function (e) {
+        var p = exitCell(e, sc), d = DIRS[e.side];
+        for (var k = 1; k <= off; k++) {
+          tile(sc.floor_tile, p[0] + d[0] * k, p[1] + d[1] * k, 1 - 0.28 * k);
+          ctx.fillStyle = 'rgba(15,12,10,' + (0.12 * k) + ')';
+          ctx.fillRect((p[0] + d[0] * k) * T, (p[1] + d[1] * k) * T, T, T);
+        }
+        var target = world[e.to] || {};
+        labels.push({gx: p[0] + d[0] * off + off + 0.5, gy: p[1] + d[1] * off + off + 0.5, side: e.side,
+          title: e.title, locked: !!target.locked_by});
+      });
+      ctx.restore();
+      ctx.save(); ctx.translate(off * T, off * T);
+    }
     paintRoom(ctx, gw, gh, sc.floor_tile, sc.wall_tile, sc.floor, sc.width);
     var list = entities(sc, loc);
     list.forEach(function (it) {
@@ -137,6 +161,10 @@
         ctx.ellipse(px + 8, py + 14, 6, 2.5, 0, 0, 7); ctx.fill();
       }
       if (it.type === 'hero' && !hud) { return; } // на атласе героя показывает звезда текущей комнаты
+      if (it.tiles) {
+        it.tiles.forEach(function (row, dy) { row.forEach(function (t, dx) { tile(t, it.gx + dx, it.gy + dy); }); });
+        return;
+      }
       tile(it.tile, it.gx, it.gy, it.dead ? 0.35 : 1);
       if (hud && it.en && !it.dead) {
         var p = Math.max(0, it.en.hp / it.en.hp_max);
@@ -149,24 +177,51 @@
         ctx.moveTo(px + 12, py + 4); ctx.lineTo(px + 4, py + 12); ctx.stroke();
       }
     });
+    if (off) { ctx.restore(); }
+    list.forEach(function (it) { it.gx += off; it.gy += off; });
+    cv._labels = labels;
     return list;
   }
 
   // ---------- большая комната над лентой ----------
   function fitCanvas(cv, sc) {
     var box = cv.parentElement; if (!box.clientWidth) { return false; }
-    var gw = sc.width + 2, gh = sc.height + 2;
+    var gw = cv.width / T, gh = cv.height / T;
     var fit = Math.min((box.clientWidth - 8) / (gw * T), (box.clientHeight - 8) / (gh * T), big ? 8 : 6);
-    var s = fit >= 2 ? Math.floor(fit) : Math.max(fit, 0.5);
+    var s = Math.max(0.5, Math.floor(fit * 4) / 4); // шаг 0.25: заполняем место, пиксели остаются чёткими
     cv._scale = s;
     cv.style.width = (gw * T * s) + 'px'; cv.style.height = (gh * T * s) + 'px';
+    placeLabels(cv);
     return true;
+  }
+
+  function placeLabels(cv) {
+    var box = cv.parentElement;
+    box.querySelectorAll('.room-exit').forEach(function (n) { n.remove(); });
+    var s = cv._scale || 1, br = box.getBoundingClientRect(), cr = cv.getBoundingClientRect();
+    (cv._labels || []).forEach(function (l) {
+      var el = document.createElement('span');
+      el.className = 'room-exit' + (l.locked ? ' locked' : '');
+      el.textContent = (l.side === 'w' ? '← ' : l.side === 'n' ? '↑ ' : '') + l.title + (l.locked ? ' · заперто' : '') +
+        (l.side === 'e' ? ' →' : l.side === 's' ? ' ↓' : '');
+      el.style.left = (cr.left - br.left + l.gx * T * s) + 'px';
+      el.style.top = (cr.top - br.top + l.gy * T * s) + 'px';
+      el.style.transform = l.side === 'w' ? 'translate(-100%, -50%)' : l.side === 'e' ? 'translate(0, -50%)' : 'translate(-50%, -50%)';
+      box.appendChild(el);
+      // не даём подписи уйти за край окна комнаты
+      var r = el.getBoundingClientRect(), dx = 0;
+      if (r.left < br.left + 4) { dx = br.left + 4 - r.left; }
+      if (r.right > br.right - 4) { dx = br.right - 4 - r.right; }
+      if (dx) { el.style.left = (parseFloat(el.style.left) + dx) + 'px'; }
+    });
   }
 
   function hit(cv, ev) {
     var r = cv.getBoundingClientRect(), s = cv._scale || 1;
     var gx = Math.floor((ev.clientX - r.left) / (T * s)), gy = Math.floor((ev.clientY - r.top) / (T * s));
-    var found = ents.filter(function (e) { return e.gx === gx && e.gy === gy; });
+    var found = ents.filter(function (e) {
+      return gx >= e.gx && gx < e.gx + (e.w || 1) && gy >= e.gy && gy < e.gy + (e.h || 1);
+    });
     return found[found.length - 1];
   }
 

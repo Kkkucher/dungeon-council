@@ -21,9 +21,10 @@ from . import content, engine, rules
 from . import profile as profile_mod
 from .config import ROOT, settings
 from .factory import build_gm, build_worldgen, load_object
-from .llm import OllamaChat
+from .llm import OllamaChat, OllamaEmbedder
 from .models import Scenario
 from .scene_agent import SceneArtist
+from .sprites import SpriteIndex
 from .store import Store
 from .tools_client import EngineTools
 from .ui_agent import MAX_DESCRIPTION_LEN, UIDesigner, default_layout, sanitize_layout
@@ -65,7 +66,16 @@ async def lifespan(app: FastAPI):
             app.state.artist_llm = obj() if isinstance(obj, type) else obj
         except Exception as e:  # noqa: BLE001 — без отдельного клиента Художник работает на клиенте мастера
             log.warning("artist_llm_unavailable: %s", e)
-    app.state.artist = SceneArtist(app.state.artist_llm or app.state.ui_llm)
+    embedder = None
+    if settings.embed_impl == "ollama":
+        embedder = OllamaEmbedder()
+    elif settings.embed_impl:
+        try:
+            obj = load_object(settings.embed_impl)
+            embedder = obj() if isinstance(obj, type) else obj
+        except Exception as e:  # noqa: BLE001 — без эмбеддера RAG по спрайтам работает на BM25
+            log.warning("embedder_unavailable: %s", e)
+    app.state.artist = SceneArtist(app.state.artist_llm or app.state.ui_llm, index=SpriteIndex(embedder))
     try:
         app.state.worldgen = build_worldgen()
         app.state.worldgen_error = None

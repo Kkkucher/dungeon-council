@@ -656,3 +656,63 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; box-sh
 .map-art .room-label, .map-art .room-sub { paint-order: stroke; stroke: rgba(20,16,12,.85); stroke-width: 3.5px; fill: #f6eddc; }
 .map-art .room-rect { fill: #1b1714; }
 .map-art .map-corridor { stroke-width: 14; stroke: #c9a272; opacity: .9; }
+
+/* ---------- настраиваемая раскладка (layout.js): лист | комната | обоснование + история ---------- */
+.game-layout { grid-template-columns: var(--sheet-w, 270px) 6px minmax(0, 1fr) 6px var(--side-w, 440px);
+  grid-template-areas: "sheet g1 main g2 side"; }
+.game-layout.layout-swap { grid-template-columns: var(--side-w, 440px) 6px minmax(0, 1fr) 6px var(--sheet-w, 270px);
+  grid-template-areas: "side g2 main g1 sheet"; }
+.game-layout > .sheet { grid-area: sheet; border-right: 0; }
+.game-layout > [data-gutter="sheet"] { grid-area: g1; }
+.game-layout > .story { grid-area: main; overflow: hidden; }
+.game-layout > [data-gutter="side"] { grid-area: g2; }
+.game-layout > .side { grid-area: side; }
+.game-layout.sheet-off > .sheet { display: none; }
+.gutter { cursor: col-resize; position: relative; background: var(--line); opacity: .55; transition: opacity .15s, background .15s; }
+.gutter:hover, body.dragging .gutter { opacity: 1; background: var(--accent); }
+.gutter-h { flex: none; height: 6px; cursor: row-resize; background: var(--line); opacity: .55; transition: opacity .15s, background .15s; }
+.gutter-h:hover { opacity: 1; background: var(--accent); }
+body.dragging { user-select: none; cursor: grabbing; }
+body.dragging iframe, body.dragging canvas { pointer-events: none; }
+.side { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+.side .inspector { flex: 0 0 var(--insp-h, 36%); min-height: 0; border-left: 0; background: transparent; }
+.side.insp-off .inspector { flex: 0 0 auto; }
+.side.insp-off .tab-panes { display: none; }
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+.chat .feed { padding: 16px 18px 10px; }
+.chat .composer-wrap { flex: none; }
+.story .room { height: 100%; min-height: 0; border-bottom: 0; }
+.room-exit { position: absolute; pointer-events: none; transform: translate(-50%, -50%); font-size: 11px; font-weight: 600;
+  color: #f6eddc; background: rgba(20, 16, 12, .78); border: 1px solid rgba(201, 162, 114, .6); padding: 2px 7px; white-space: nowrap; z-index: 2; }
+.room-exit.locked { border-color: var(--danger); }
+@media (max-width: 980px) {
+  .gutter, .gutter-h { display: none; }
+  .game-layout > .story { height: 44vh; min-height: 260px; }
+  .side { display: block; background: none; }
+  .chat { display: block; }
+  .chat .feed { padding: 16px 14px 190px; }
+}
+.chat .scene-intro h2 { font-size: 24px; line-height: 1.15; }
+.chat .feed-inner { max-width: none; }
+/* в центре — комната и действия, сбоку — история */
+.game-layout > .story { display: flex; flex-direction: column; }
+.story .room { flex: 1 1 auto; height: auto; }
+.story .composer-wrap { flex: none; border-top: 1px solid var(--line); background: var(--bg); }
+.chat .feed { padding-bottom: 18px; }
+@media (max-width: 980px) {
+  .game-layout > .story { height: auto; min-height: 0; }
+  .story .room { height: 46vh; flex: none; }
+  .chat .feed { padding-bottom: 24px; }
+}
+/* правая панель: вкладки Чат | Обоснование | Сцена | Журнал | Память на всю высоту */
+.side .inspector { flex: 1 1 auto; }
+.tab-panes:has(> #tab-chat.active) { padding: 0; overflow: hidden; }
+#tab-chat.active { height: 100%; display: flex; flex-direction: column; }
+#tab-chat .feed { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px; }
+@media (max-width: 980px) {
+  .side .inspector { display: block; position: static; }
+  .tab-panes:has(> #tab-chat.active) { overflow: visible; }
+  #tab-chat .feed { overflow: visible; padding: 16px 14px 120px; }
+}
+#tab-chat .scene-intro h2 { font-size: 24px; line-height: 1.15; }
+#tab-chat .feed-inner { max-width: none; }

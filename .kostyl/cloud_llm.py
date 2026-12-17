@@ -193,12 +193,38 @@ class CloudChat:
 class ArtistChat(CloudChat):
     """Клиент для агента-Художника: своя (более сильная) модель и свои запасные модели того же ключа.
 
-    KOSTYL_ARTIST_MODEL (по умолчанию KOSTYL_MODEL), KOSTYL_ARTIST_FALLBACK_MODELS (по умолчанию KOSTYL_FALLBACK_MODELS).
+    KOSTYL_ARTIST_API_URL / _API_KEY / _MODEL (по умолчанию — как у мастера),
+    KOSTYL_ARTIST_FALLBACK_MODELS (по умолчанию KOSTYL_FALLBACK_MODELS).
     Подключается ядром через DC_SCENE_CHAT_IMPL=.kostyl/cloud_llm.py:ArtistChat.
     """
 
     def __init__(self) -> None:
-        super().__init__(model=_env("KOSTYL_ARTIST_MODEL") or None)
+        # Свой endpoint/ключ (например, Gemini), пока мастер работает на другом провайдере (например, DeepSeek)
+        super().__init__(base_url=_env("KOSTYL_ARTIST_API_URL") or None, api_key=_env("KOSTYL_ARTIST_API_KEY") or None,
+                         model=_env("KOSTYL_ARTIST_MODEL") or None)
         fb = _env("KOSTYL_ARTIST_FALLBACK_MODELS")
         if fb:
             self.fallback_models = [m.strip() for m in fb.split(",") if m.strip()]
+
+
+class CloudEmbedder:
+    """OpenAI-совместимые /embeddings (например, Gemini gemini-embedding-001) — для RAG по спрайтам.
+
+    KOSTYL_EMBED_API_URL / _API_KEY / _MODEL; по умолчанию — endpoint и ключ Художника, затем мастера.
+    Подключается ядром через DC_EMBED_IMPL=.kostyl/cloud_llm.py:CloudEmbedder.
+    """
+
+    def __init__(self) -> None:
+        self.base_url = (_env("KOSTYL_EMBED_API_URL") or _env("KOSTYL_ARTIST_API_URL") or _env("KOSTYL_API_URL")).rstrip("/")
+        self.api_key = _env("KOSTYL_EMBED_API_KEY") or _env("KOSTYL_ARTIST_API_KEY") or _env("KOSTYL_API_KEY")
+        self.model = _env("KOSTYL_EMBED_MODEL", "gemini-embedding-001")
+        self.name = f"cloud-{self.model}"
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        async with httpx.AsyncClient(timeout=60) as c:
+            r = await c.post(f"{self.base_url}/embeddings", json={"model": self.model, "input": texts},
+                             headers={"Authorization": f"Bearer {self.api_key}"})
+            if r.status_code >= 400:
+                raise LLMError(f"эмбеддинги {r.status_code}: {r.text[:200]}")
+            data = sorted(r.json()["data"], key=lambda d: d.get("index", 0))
+            return [d["embedding"] for d in data]

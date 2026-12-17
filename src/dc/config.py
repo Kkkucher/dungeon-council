@@ -39,6 +39,10 @@ class Settings:
     scene_model: str = os.getenv("DC_SCENE_MODEL", DEFAULT_MODEL)
     # Отдельный клиент LLM для Художника (module:Class или .kostyl/файл.py:Class); пусто — как у мастера
     scene_chat_impl: str = os.getenv("DC_SCENE_CHAT_IMPL", "")
+    # Эмбеддер для RAG по спрайтам: "" — BM25 без векторов, "ollama" — локальный DC_EMBED_MODEL,
+    # иначе module:Class / .kostyl/файл.py:Class (например, облачный)
+    embed_impl: str = os.getenv("DC_EMBED_IMPL", "")
+    embed_model: str = os.getenv("DC_EMBED_MODEL", "bge-m3")
     num_ctx: int = int(os.getenv("DC_NUM_CTX", "8192"))
     db_path: Path = ROOT / os.getenv("DC_DB_PATH", "var/dc.sqlite3")
     seed: str = os.getenv("DC_SEED", "")
