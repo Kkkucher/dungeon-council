@@ -716,3 +716,12 @@ body.dragging iframe, body.dragging canvas { pointer-events: none; }
 }
 #tab-chat .scene-intro h2 { font-size: 24px; line-height: 1.15; }
 #tab-chat .feed-inner { max-width: none; }
+/* источники ответа и подтверждение памяти */
+.turn-sources { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
+.source-chip { background: var(--surface); border: 1px solid var(--line); padding: 2px 7px; font-size: 11px; color: var(--ink-2); cursor: pointer; }
+.source-chip code { font: 10px var(--mono); color: var(--accent); }
+.source-chip:hover { border-color: var(--accent); }
+.memory-proposal { border-left: 3px solid var(--gold, #c9a227); padding-left: 12px; }
+.memory-actions { display: flex; gap: 8px; margin-top: 8px; }
+.memory-done { color: var(--muted); font-size: 12.5px; }
+.error-text { color: var(--danger); }

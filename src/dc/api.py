@@ -446,6 +446,33 @@ def get_profile() -> dict:
     return profile_mod.load_profile()
 
 
+class NoteIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=400)
+
+
+@app.post("/api/profile/proposals")
+def propose_note(body: NoteIn) -> dict:
+    """Агент/игрок предлагает запомнить сведение — в профиль оно попадёт только после confirm."""
+    res = profile_mod.propose_note(body.text)
+    log.info("memory_proposal ok=%s", res["ok"])
+    return res
+
+
+@app.post("/api/profile/proposals/{pid}/confirm")
+def confirm_note(pid: str) -> dict:
+    res = profile_mod.confirm_proposal(pid)
+    if not res["ok"]:
+        raise HTTPException(404, res["message"])
+    log.info("memory_write confirmed=1")
+    return res
+
+
+@app.post("/api/profile/proposals/{pid}/discard")
+def discard_note(pid: str) -> dict:
+    log.info("memory_write confirmed=0")
+    return profile_mod.discard_proposal(pid)
+
+
 @app.put("/api/profile")
 def put_profile(body: ProfileIn) -> dict:
     return profile_mod.save_profile({"name": body.name, "notes": body.notes})

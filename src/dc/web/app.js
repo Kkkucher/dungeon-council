@@ -537,7 +537,16 @@
       '<span>' + rules + ' ' + plural(rules, 'правило', 'правила', 'правил') + '</span>' +
       '<span>' + tools + ' ' + plural(tools, 'вызов', 'вызова', 'вызовов') + '</span>' +
       '<span>' + (turn.latency_s != null ? turn.latency_s + ' c' : '') + '</span>' +
-      '<button type="button" class="link" data-why="' + S.turns.indexOf(turn) + '">Обоснование →</button></div>';
+      '<button type="button" class="link" data-why="' + S.turns.indexOf(turn) + '">Обоснование →</button></div>' +
+      turnSources(turn);
+  }
+  function turnSources(turn) {
+    var rules = turn.rules || [];
+    if (!rules.length) { return ''; }
+    return '<div class="turn-sources"><span>Источники:</span>' + rules.slice(0, 6).map(function (r) {
+      return '<button type="button" class="source-chip" data-why="' + S.turns.indexOf(turn) + '" title="' + esc(r.text ? r.text.slice(0, 220) : '') + '">§ ' +
+        esc(r.title || r.id) + ' <code>' + esc(r.id) + '</code></button>';
+    }).join('') + '</div>';
   }
 
   /* ---------- ход ---------- */
@@ -581,6 +590,8 @@
     if (S.busy || !S.campaign) { return; }
     var action = (retry || $('#action').value || '').trim();
     if (!action) { $('#action').focus(); return; }
+    var remember = action.match(/^\s*(?:запомни(?:те)?|запомнить)\b[\s,:\u2014-]*(.+)$/i);
+    if (remember) { $('#action').value = ''; await proposeMemory(remember[1]); return; }
     S.busy = true; S.lastError = null;
     $('#action').value = '';
     $('#send').disabled = true; $('#send').querySelector('span').textContent = 'Идёт…';
@@ -598,6 +609,35 @@
       $('#action').focus();
     }
   }
+  /* ---------- память: запись в профиль только после подтверждения ---------- */
+  async function proposeMemory(text) {
+    var inner = $('#feed .feed-inner');
+    if (!inner) { return; }
+    var card = document.createElement('article');
+    card.className = 'exchange memory-proposal';
+    try {
+      var r = await api('/api/profile/proposals', {method: 'POST', body: JSON.stringify({text: text})});
+      card.innerHTML = r.ok
+        ? '<div class="turn-head"><span class="verdict partial">память</span><span class="turn-mode">нужно подтверждение</span></div>' +
+          '<p>Запомнить в профиль: «' + esc(r.note) + '»? Сведения будут доступны мастеру во всех кампаниях.</p>' +
+          '<div class="memory-actions"><button type="button" class="button button-primary" data-mem-confirm="' + esc(r.id) + '">Сохранить</button>' +
+          '<button type="button" class="button button-outline" data-mem-discard="' + esc(r.id) + '">Не сохранять</button></div>'
+        : '<p class="error-text">' + esc(r.message) + '</p>';
+    } catch (e) { card.innerHTML = '<p class="error-text">Не удалось: ' + esc(e.message) + '</p>'; }
+    inner.appendChild(card); scrollBottom();
+  }
+  document.addEventListener('click', async function (e) {
+    var ok = e.target.closest('[data-mem-confirm]'), no = e.target.closest('[data-mem-discard]');
+    if (!ok && !no) { return; }
+    var card = (ok || no).closest('.memory-proposal'), id = (ok || no).getAttribute(ok ? 'data-mem-confirm' : 'data-mem-discard');
+    try {
+      await api('/api/profile/proposals/' + encodeURIComponent(id) + (ok ? '/confirm' : '/discard'), {method: 'POST'});
+      card.querySelector('.memory-actions').outerHTML = ok
+        ? '<p class="memory-done">✓ Сохранено в профиль (меню ⋯ → Профиль: посмотреть, исправить, удалить).</p>'
+        : '<p class="memory-done">Не сохранено — в памяти ничего не изменилось.</p>';
+    } catch (err) { toast('Не удалось: ' + err.message, 'bad'); }
+  });
+
   async function streamTurn(action, loading) {
     var resp = await fetch('/api/campaigns/' + encodeURIComponent(S.campaign.id) + '/turn', {
       method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'text/event-stream'},

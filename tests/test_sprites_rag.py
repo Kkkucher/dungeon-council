@@ -22,7 +22,7 @@ async def test_bm25_picks_relevant_sprites():
 class FakeEmbedder:
     """Вектор = мешок ключевых слов: проверяем косинусный поиск и кэш без сети."""
     name = "fake"
-    WORDS = ["бочк", "склеп", "мост", "клетк", "кузн"]
+    WORDS = ("бочк", "склеп", "мост", "клетк", "кузн")
 
     def __init__(self):
         self.calls = 0

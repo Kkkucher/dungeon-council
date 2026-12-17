@@ -94,7 +94,10 @@ class Orchestrator:
 
     def _memory(self, cid: str, state: dict | None = None, n: int = 6) -> list[str]:
         state = state or self.store.load(cid)
-        out = [f"Летопись: {line}" for line in state.get("chronicle", [])]
+        from dc import profile  # сведения о пользователе переживают чаты и перезапуск
+
+        out = profile.context_lines()
+        out += [f"Летопись: {line}" for line in state.get("chronicle", [])]
         for ev in self.store.events(cid, limit=n, kind="turn"):
             p = ev["payload"]
             out.append(f"Игрок: {p['action'][:160]} → {p['narration'][:240]}")
