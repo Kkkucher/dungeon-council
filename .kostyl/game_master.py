@@ -22,6 +22,7 @@ from dc import engine, rules
 from dc.config import settings
 from dc.contracts import EventSink
 from dc.llm import LLMError, OllamaChat, extract_json
+from dc.security import sanitize_untrusted
 from dc.store import Store
 from dc.tools_client import EngineTools
 
@@ -110,7 +111,8 @@ class Orchestrator:
             if d.id in seen:
                 continue
             seen.add(d.id)
-            out.append({"source": getattr(d, "source", "rules"), "id": d.id, "title": d.title, "text": d.text})
+            out.append({"source": getattr(d, "source", "rules"), "id": d.id, "title": d.title,
+                        "text": sanitize_untrusted(d.text)})
         return out
 
     async def _tool_loop(self, cid: str, model: str, messages: list[dict], allowed: set[str],
@@ -143,7 +145,7 @@ class Orchestrator:
                            rule_ids=result.get("rule_ids", []) if isinstance(result, dict) else [],
                            auto=False)
                 messages.append({"role": "tool", "tool_name": name,
-                                 "content": json.dumps(result, ensure_ascii=False)[:4000]})
+                                 "content": sanitize_untrusted(json.dumps(result, ensure_ascii=False), limit=4000)})
         messages.append({"role": "user", "content": "Лимит вызовов инструментов исчерпан. Дай финальный ответ."})
         msg = await self.llm.chat(model, messages)
         trace.append({"llm": msg.pop("_meta", {})})
