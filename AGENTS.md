@@ -11,6 +11,8 @@
 - `src/dc/orchestrator.py` — граф хода (multi / single).
 - `src/dc/rules.py` + `data/rules/*.md` — справочник правил, блоки `## [id] Заголовок`.
 - `src/dc/api.py`, `src/dc/web/index.html` — REST и UI.
+- `src/dc/ui_agent.py` — агент-Оформитель: описание игрока → JSON-раскладка UI; `sanitize_layout` — граница
+  безопасности (только виджеты/палитры из каталога). Новый виджет → каталог `WIDGETS` + рендерер `W` в index.html.
 - `eval/` — сценарии и сравнение single против multi. `tests/` — pytest.
 
 ## Инварианты (не нарушать)

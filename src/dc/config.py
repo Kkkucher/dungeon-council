@@ -34,6 +34,7 @@ class Settings:
     ollama_url: str = os.getenv("DC_OLLAMA_URL", "http://127.0.0.1:11434")
     narrator_model: str = os.getenv("DC_NARRATOR_MODEL", DEFAULT_MODEL)
     arbiter_model: str = os.getenv("DC_ARBITER_MODEL", DEFAULT_MODEL)
+    ui_model: str = os.getenv("DC_UI_MODEL", DEFAULT_MODEL)
     num_ctx: int = int(os.getenv("DC_NUM_CTX", "8192"))
     db_path: Path = ROOT / os.getenv("DC_DB_PATH", "var/dc.sqlite3")
     seed: str = os.getenv("DC_SEED", "")
