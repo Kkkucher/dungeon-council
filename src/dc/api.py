@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from . import content, engine, rules
 from . import profile as profile_mod
 from .config import ROOT, settings
-from .factory import build_gm, build_worldgen
+from .factory import build_gm, build_worldgen, load_object
 from .llm import OllamaChat
 from .models import Scenario
 from .scene_agent import SceneArtist
@@ -58,7 +58,14 @@ async def lifespan(app: FastAPI):
     gm_llm = getattr(app.state.gm, "llm", None)
     app.state.ui_llm = gm_llm if gm_llm is not None else OllamaChat()
     app.state.ui = UIDesigner(app.state.ui_llm)
-    app.state.artist = SceneArtist(app.state.ui_llm)
+    app.state.artist_llm = None
+    if settings.scene_chat_impl:
+        try:
+            obj = load_object(settings.scene_chat_impl)
+            app.state.artist_llm = obj() if isinstance(obj, type) else obj
+        except Exception as e:  # noqa: BLE001 — без отдельного клиента Художник работает на клиенте мастера
+            log.warning("artist_llm_unavailable: %s", e)
+    app.state.artist = SceneArtist(app.state.artist_llm or app.state.ui_llm)
     try:
         app.state.worldgen = build_worldgen()
         app.state.worldgen_error = None
@@ -77,6 +84,9 @@ async def lifespan(app: FastAPI):
         ui_llm = getattr(app.state, "ui_llm", None)
         if ui_llm is not None and ui_llm is not llm and hasattr(ui_llm, "aclose"):
             await ui_llm.aclose()
+        artist_llm = getattr(app.state, "artist_llm", None)
+        if artist_llm is not None and hasattr(artist_llm, "aclose"):
+            await artist_llm.aclose()
         await tools_ctx.__aexit__(None, None, None)
 
 
@@ -474,6 +484,16 @@ def get_scene(cid: str) -> dict:
         if ev["payload"].get("location") == st["location"]:
             return {"scene": ev["payload"]["scene"]}
     return {"scene": None}
+
+
+@app.get("/api/campaigns/{cid}/scenes")
+def get_scenes(cid: str) -> dict:
+    """Последняя нарисованная сцена каждой локации — для атласа."""
+    _ui_require(cid)
+    out: dict[str, dict] = {}
+    for ev in app.state.store.events(cid, limit=500, kind="scene"):
+        out[ev["payload"]["location"]] = ev["payload"]["scene"]
+    return {"scenes": out}
 
 
 @app.post("/api/campaigns/{cid}/scene")

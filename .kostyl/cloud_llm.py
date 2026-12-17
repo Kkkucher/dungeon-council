@@ -188,3 +188,17 @@ class CloudChat:
 
                     await asyncio.sleep(1.5 * (attempt + 1))
         raise LLMError(f"облачная модель недоступна: {last}")
+
+
+class ArtistChat(CloudChat):
+    """Клиент для агента-Художника: своя (более сильная) модель и свои запасные модели того же ключа.
+
+    KOSTYL_ARTIST_MODEL (по умолчанию KOSTYL_MODEL), KOSTYL_ARTIST_FALLBACK_MODELS (по умолчанию KOSTYL_FALLBACK_MODELS).
+    Подключается ядром через DC_SCENE_CHAT_IMPL=.kostyl/cloud_llm.py:ArtistChat.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(model=_env("KOSTYL_ARTIST_MODEL") or None)
+        fb = _env("KOSTYL_ARTIST_FALLBACK_MODELS")
+        if fb:
+            self.fallback_models = [m.strip() for m in fb.split(",") if m.strip()]

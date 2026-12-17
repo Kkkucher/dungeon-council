@@ -635,18 +635,24 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; box-sh
 .preview { margin-top: 10px; font-size: 14px; }
 .preview b { color: var(--accent); }
 
-/* 2D-комната (room.js) */
-.room { margin-bottom: 14px; }
-.room-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-.room-status { font-size: 11px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.room-view { position: relative; display: grid; place-items: center; border: 1px solid var(--line); background: var(--map-bg); min-height: 120px; }
+/* 2D-комната (room.js): над лентой истории */
+.story .room { flex: 0 0 auto; height: 46vh; min-height: 240px; display: flex; flex-direction: column; border-bottom: 1px solid var(--line);
+  background: var(--surface-2); padding: 8px 14px 10px; }
+.story .room:empty { display: none; }
+.room-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; min-width: 0; }
+.room-status { flex: 1; min-width: 0; font-size: 11.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.room-wish { width: min(220px, 22vw); font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.room-view { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden;
+  border: 1px solid var(--line); background: #1b1714; }
 .room-view canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
-.room-empty { color: var(--ink-2); font-style: italic; font-size: 12px; padding: 24px; }
+.room-empty { color: #b9ab98; font-style: italic; font-size: 13px; padding: 24px; }
 .room-tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
-  padding: 3px 8px; font-size: 11px; white-space: nowrap; z-index: 3; }
-.room-tools { display: flex; gap: 8px; margin-top: 6px; }
-.room-wish { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
-.room-big { position: fixed; inset: 0; z-index: 50; margin: 0; padding: 16px 20px; display: flex; flex-direction: column;
-  background: var(--surface); }
-.room-big .room-view { flex: 1; min-height: 0; }
-.room-head .link-button { margin-left: auto; }
+  padding: 3px 8px; font-size: 11.5px; white-space: nowrap; z-index: 3; }
+.room-big { position: fixed !important; inset: 0; z-index: 50; height: auto !important; padding: 16px 20px !important; background: var(--surface) !important; }
+@media (max-width: 900px) { .story .room { height: 38vh; } .room-wish { display: none; } }
+/* спрайтовый атлас */
+.map-art image.room-art { image-rendering: pixelated; }
+.map-art .room-label, .map-art .room-sub { paint-order: stroke; stroke: rgba(20,16,12,.85); stroke-width: 3.5px; fill: #f6eddc; }
+.map-art .room-rect { fill: #1b1714; }
+.map-art .map-corridor { stroke-width: 14; stroke: #c9a272; opacity: .9; }

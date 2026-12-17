@@ -86,7 +86,7 @@
       var target = world.locations[id] || {};
       return '<span class="exit' + (target.locked_by ? ' locked' : '') + '">' + esc(target.title || id) + (target.locked_by ? ' · заперто' : '') + '</span>';
     }).join('');
-    box.innerHTML = (DC.room ? DC.room.html() : '') +
+    box.innerHTML =
       '<div class="scene-map-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
         '<span class="eyebrow">2D-карта</span><button type="button" class="link-button" data-open-map>Открыть атлас</button></div>' +
       DC.map.previewHTML(world, st) +
@@ -97,7 +97,7 @@
       '<div class="side-label">Враги рядом</div>' + (enemies || '<p class="empty-line">Никого.</p>') +
       (loot ? '<div class="side-label">Добыча</div><div class="loot">' + loot + '</div>' : '') +
       '<div class="goal-note"><b>Цель:</b> ' + esc((campaign.scenario && campaign.scenario.goal) || st.character.goal || '') + '</div>';
-    if (DC.room) { DC.room.render(); }
+    if (DC.room) { DC.room.render(); DC.room.decorate(box.querySelector('.scene-map')); }
   }
 
   function journal() {

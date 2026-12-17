@@ -314,6 +314,7 @@
     document.getElementById('map-title').textContent = world.title || 'Карта';
     var canvas = document.getElementById('map-canvas');
     canvas.innerHTML = board(world, state, {});
+    if (DC.room && DC.room.decorate) { DC.room.decorate(canvas); }
     document.getElementById('map-room').innerHTML = roomInfo(world, state, state.location.id);
     if (current.controller) { current.controller.destroy(); }
     current.controller = new Controller(canvas, world, state);

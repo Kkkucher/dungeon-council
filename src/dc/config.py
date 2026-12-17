@@ -37,6 +37,8 @@ class Settings:
     arbiter_model: str = os.getenv("DC_ARBITER_MODEL", DEFAULT_MODEL)
     ui_model: str = os.getenv("DC_UI_MODEL", DEFAULT_MODEL)
     scene_model: str = os.getenv("DC_SCENE_MODEL", DEFAULT_MODEL)
+    # Отдельный клиент LLM для Художника (module:Class или .kostyl/файл.py:Class); пусто — как у мастера
+    scene_chat_impl: str = os.getenv("DC_SCENE_CHAT_IMPL", "")
     num_ctx: int = int(os.getenv("DC_NUM_CTX", "8192"))
     db_path: Path = ROOT / os.getenv("DC_DB_PATH", "var/dc.sqlite3")
     seed: str = os.getenv("DC_SEED", "")
