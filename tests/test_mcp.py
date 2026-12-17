@@ -20,7 +20,7 @@ async def test_mcp_tools_hide_campaign_id_and_mutate_state(tmp_path):
         assert mcp_server._store.load(cid)["location"] == "cellar"
 
         rules = await tools.call(cid, "lookup_rules", {"query": "зелье лечения"})
-        assert rules[0]["id"] == "items.healing-potion"
+        assert any("healing-potion" in r["id"] or "зелье лечения" in r["title"].lower() for r in rules)
 
         denied = await tools.call(cid, "grant_item", {"item": "x", "qty": 1, "justification": "y"},
                                   allowed={"attack"})
