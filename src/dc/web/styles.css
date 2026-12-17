@@ -634,3 +634,19 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; box-sh
 .point-left b { color: var(--ink); }
 .preview { margin-top: 10px; font-size: 14px; }
 .preview b { color: var(--accent); }
+
+/* 2D-комната (room.js) */
+.room { margin-bottom: 14px; }
+.room-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.room-status { font-size: 11px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-view { position: relative; display: grid; place-items: center; border: 1px solid var(--line); background: var(--map-bg); min-height: 120px; }
+.room-view canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.room-empty { color: var(--ink-2); font-style: italic; font-size: 12px; padding: 24px; }
+.room-tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  padding: 3px 8px; font-size: 11px; white-space: nowrap; z-index: 3; }
+.room-tools { display: flex; gap: 8px; margin-top: 6px; }
+.room-wish { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.room-big { position: fixed; inset: 0; z-index: 50; margin: 0; padding: 16px 20px; display: flex; flex-direction: column;
+  background: var(--surface); }
+.room-big .room-view { flex: 1; min-height: 0; }
+.room-head .link-button { margin-left: auto; }

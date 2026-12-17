@@ -23,6 +23,7 @@ from .config import ROOT, settings
 from .factory import build_gm, build_worldgen
 from .llm import OllamaChat
 from .models import Scenario
+from .scene_agent import SceneArtist
 from .store import Store
 from .tools_client import EngineTools
 from .ui_agent import MAX_DESCRIPTION_LEN, UIDesigner, default_layout, sanitize_layout
@@ -57,6 +58,7 @@ async def lifespan(app: FastAPI):
     gm_llm = getattr(app.state.gm, "llm", None)
     app.state.ui_llm = gm_llm if gm_llm is not None else OllamaChat()
     app.state.ui = UIDesigner(app.state.ui_llm)
+    app.state.artist = SceneArtist(app.state.ui_llm)
     try:
         app.state.worldgen = build_worldgen()
         app.state.worldgen_error = None
@@ -459,3 +461,26 @@ def reset_ui(cid: str) -> dict:
     layout = default_layout()
     app.state.store.add_event(cid, "ui_layout", {"description": "сброс", "layout": layout, "llm": None})
     return {"layout": layout, "customized": False}
+
+# ---------- 2D-комната локации (агент-Художник) ----------
+class SceneRequest(BaseModel):
+    wish: str = Field("", max_length=500)
+
+
+@app.get("/api/campaigns/{cid}/scene")
+def get_scene(cid: str) -> dict:
+    st = _ui_require(cid)
+    for ev in reversed(app.state.store.events(cid, limit=100, kind="scene")):
+        if ev["payload"].get("location") == st["location"]:
+            return {"scene": ev["payload"]["scene"]}
+    return {"scene": None}
+
+
+@app.post("/api/campaigns/{cid}/scene")
+async def draw_scene(cid: str, body: SceneRequest) -> dict:
+    st = _ui_require(cid)
+    titles = {k: v.get("title", k) for k, v in st["world"]["locations"].items()}
+    res = await app.state.artist.draw(engine.public_state(st), titles, body.wish)
+    app.state.store.add_event(cid, "scene", {"location": st["location"], "wish": body.wish, "scene": res["scene"],
+                                             "tool_calls": res["tool_calls"], "llm": res["llm"]})
+    return res

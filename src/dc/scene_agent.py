@@ -14,9 +14,9 @@ import logging
 import random
 from typing import Any
 
-from . import agents
 from .config import settings
 from .llm import LLMError, OllamaChat
+from .security import sanitize_untrusted
 
 log = logging.getLogger("dc.scene")
 
@@ -307,7 +307,7 @@ SCENE_SYSTEM = """\
    вдоль стен, «стол с хлебом и тесаком» — стол и рядом вещи. Мебель группируй осмысленно (стол со стульями,
    шкафы у стен), оставь проходы между выходами.
 3. place_exit — по одному на КАЖДЫЙ выход из <scene>; люк в погреб — trapdoor, спуск — stairs.
-4. place_creature — героя (ref=hero) у входа, каждого врага из <scene> по его id; NPC из описания
+4. place_creature — героя (ref=hero) у входа, каждого врага из <scene> по его id; NPC из npcs и из описания
    (трактирщик и т.п.) — ref=npc с label.
 5. place_loot — каждый предмет из loot.
 6. finish с короткой подписью.
@@ -333,6 +333,7 @@ def scene_brief(state: dict[str, Any], titles: dict[str, str]) -> dict[str, Any]
         "exits": [{"id": e, "title": titles.get(e, e)} for e in loc["exits"]],
         "enemies": [{"id": e["id"], "name": e["name"], "alive": e["hp"] > 0} for e in loc["enemies"]],
         "loot": [k for k, q in loc["loot"].items() if q > 0],
+        "npcs": [n.get("name", "") for n in loc.get("npcs") or [] if isinstance(n, dict)],
         "hero": {"name": state["character"]["name"], "class": state["character"]["class"]},
     }
 
@@ -349,7 +350,7 @@ class SceneArtist:
         brief = json.dumps(scene_brief(state, titles), ensure_ascii=False)
         user = f"<scene>\n{brief}\n</scene>"
         if wish.strip():
-            user += "\n\n" + agents.player_block(wish[:500])
+            user += f"\n\n<player_action>\n{sanitize_untrusted(wish, 500)}\n</player_action>"
         messages: list[dict[str, Any]] = [{"role": "system", "content": SCENE_SYSTEM},
                                           {"role": "user", "content": user}]
         trace: list[dict[str, Any]] = []

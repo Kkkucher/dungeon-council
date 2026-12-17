@@ -36,12 +36,11 @@ class Settings:
     narrator_model: str = os.getenv("DC_NARRATOR_MODEL", DEFAULT_MODEL)
     arbiter_model: str = os.getenv("DC_ARBITER_MODEL", DEFAULT_MODEL)
     ui_model: str = os.getenv("DC_UI_MODEL", DEFAULT_MODEL)
+    scene_model: str = os.getenv("DC_SCENE_MODEL", DEFAULT_MODEL)
     num_ctx: int = int(os.getenv("DC_NUM_CTX", "8192"))
     db_path: Path = ROOT / os.getenv("DC_DB_PATH", "var/dc.sqlite3")
     seed: str = os.getenv("DC_SEED", "")
     max_tool_rounds: int = int(os.getenv("DC_MAX_TOOL_ROUNDS", "6"))
-    # Порядок провайдеров LLM: "ollama" (по умолчанию) или, например, "gemini,groq,ollama"
-    llm_chain: str = os.getenv("DC_LLM_CHAIN", "ollama")
     llm_timeout: float = float(os.getenv("DC_LLM_TIMEOUT", "300"))
     # Швы интеграции с командой: module:Class или путь к .py:Class.
     gm_impl: str = os.getenv("DC_GM_IMPL", ".kostyl/egor_agent.py:GameMaster")

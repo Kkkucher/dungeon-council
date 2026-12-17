@@ -1,7 +1,7 @@
 """Заглушка Егора: выбор реализации агента.
 
 Вставьте KOSTYL_API_KEY + KOSTYL_MODEL в .env — и приложение само переключится на облако.
-Без ключа работает офлайн-демо, чтобы можно было проверить интерфейс и движок.
+Без ключа: KOSTYL_OLLAMA=1 — тот же оркестратор на локальной Ollama, иначе офлайн-демо.
 
 Ядро (FastAPI) не знает, что здесь внутри: оно вызывает только GameMasterAgent.turn().
 """
@@ -24,6 +24,12 @@ class GameMaster:
         self.llm = None
         if os.getenv("KOSTYL_API_KEY", "").strip():
             self.impl = Orchestrator(store, tools, CloudChat())
+            self.llm = self.impl.llm
+        elif os.getenv("KOSTYL_OLLAMA", "").strip().lower() in ("1", "true", "yes"):
+            # Без облачного ключа — локальная Ollama (DC_OLLAMA_URL, DC_*_MODEL) тем же оркестратором.
+            from dc.llm import OllamaChat
+
+            self.impl = Orchestrator(store, tools, OllamaChat())
             self.llm = self.impl.llm
         else:
             self.impl = DemoGameMaster(store, tools)
