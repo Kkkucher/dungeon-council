@@ -582,3 +582,10 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; box-sh
 .memory-fact { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
 .memory-text { font-size: 13px; }
 .memory-actions { display: flex; gap: 12px; margin-top: 6px; }
+
+/* --- профиль (модалка) --- */
+.field { display: block; margin-bottom: 12px; }
+.field span { display: block; font-size: 12px; margin-bottom: 4px; color: var(--muted); }
+.field input, .field textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); }
+.modal-actions { display: flex; gap: 10px; margin-top: 14px; }

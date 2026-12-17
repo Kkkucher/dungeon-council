@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import content, engine, rules
+from . import profile as profile_mod
 from .config import ROOT, settings
 from .factory import build_gm, build_worldgen
 from .models import Scenario
@@ -90,6 +91,11 @@ class TurnIn(BaseModel):
 
 class FactIn(BaseModel):
     fact: str = Field(..., min_length=1, max_length=500)
+
+
+class ProfileIn(BaseModel):
+    name: str = Field("", max_length=80)
+    notes: list[str] = Field(default_factory=list)
 
 
 class WorldBrief(BaseModel):
@@ -344,6 +350,17 @@ def memory_delete(cid: str, index: int) -> dict:
     facts.pop(index)
     app.state.store.save(cid, st)
     return {"facts": list(facts)}
+
+
+# ---------- профиль пользователя ----------
+@app.get("/api/profile")
+def get_profile() -> dict:
+    return profile_mod.load_profile()
+
+
+@app.put("/api/profile")
+def put_profile(body: ProfileIn) -> dict:
+    return profile_mod.save_profile({"name": body.name, "notes": body.notes})
 
 
 @app.post("/api/worlds/preview")

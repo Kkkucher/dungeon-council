@@ -692,6 +692,32 @@
   }
   function closeModal() { $('#modal').hidden = true; }
 
+  /* ---------- профиль ---------- */
+  async function openProfile() {
+    $('#modal-title').textContent = 'Профиль';
+    var p = {name: '', notes: []};
+    try { p = await api('/api/profile'); } catch (e) { /* пусто */ }
+    $('#modal-body').innerHTML =
+      '<p class="micro">Эти сведения о вас сохраняются между кампаниями и после перезапуска.</p>' +
+      '<label class="field"><span>Имя</span><input id="profile-name" type="text" maxlength="80" value="' + esc(p.name || '') + '"></label>' +
+      '<label class="field"><span>Заметки и предпочтения (по одной в строке)</span>' +
+      '<textarea id="profile-notes" rows="6" placeholder="люблю мрачные истории">' + esc((p.notes || []).join('\n')) + '</textarea></label>' +
+      '<div class="modal-actions"><button type="button" class="button button-primary" id="profile-save">Сохранить</button></div>';
+    $('#modal').hidden = false;
+    $('#profile-save').addEventListener('click', saveProfile);
+  }
+
+  async function saveProfile() {
+    var name = (($('#profile-name') && $('#profile-name').value) || '').trim();
+    var notes = (($('#profile-notes') && $('#profile-notes').value) || '').split('\n')
+      .map(function (s) { return s.trim(); }).filter(Boolean);
+    try {
+      await api('/api/profile', {method: 'PUT', body: JSON.stringify({name: name, notes: notes})});
+      toast('Профиль сохранён.');
+      closeModal();
+    } catch (e) { toast('Не удалось сохранить: ' + e.message, 'bad'); }
+  }
+
   /* ---------- удаление ---------- */
   async function deleteCampaign() {
     if (!S.campaign) { return; }
@@ -707,6 +733,7 @@
     $('#generate-btn').addEventListener('click', generateWorld);
     $('#home-btn').addEventListener('click', goStart);
     $('#help-start').addEventListener('click', openHelp);
+    $('#profile-start').addEventListener('click', openProfile);
     $('#modal-close').addEventListener('click', closeModal);
     $('#modal').addEventListener('click', function (e) { if (e.target === $('#modal')) { closeModal(); } });
     $('#send').addEventListener('click', function () { sendTurn(null); });
@@ -735,6 +762,7 @@
         var act = menu.getAttribute('data-menu'), details = $('#game-menu');
         if (details) { details.open = false; }
         if (act === 'map') { openMap(); } else if (act === 'help') { openHelp(); }
+        else if (act === 'profile') { openProfile(); }
         else if (act === 'new') { goStart(); } else if (act === 'delete') { deleteCampaign(); }
         return;
       }

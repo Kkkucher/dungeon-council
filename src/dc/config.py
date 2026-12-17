@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
+VAR = ROOT / "var"
 
 
 def _load_dotenv() -> None:
